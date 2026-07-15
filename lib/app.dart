@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:frameflow/features/task/domain/usecases/get_task_by_goal.dart';
+import 'package:hive/hive.dart';
 import 'core/network/dio_client.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/auth/data/datasource/auth_local_data_source.dart';
@@ -31,6 +32,15 @@ import 'features/master/domain/repositories/master_repository.dart';
 import 'features/master/domain/usecases/get_priorities_use_case.dart';
 import 'features/master/domain/usecases/get_task_statuses_use_case.dart';
 import 'features/master/presentation/cubit/master_cubit.dart';
+import 'features/reminder/data/datasource/reminder_local_datasource.dart';
+import 'features/reminder/data/models/reminder_model.dart';
+import 'features/reminder/data/repositories/reminder_repository_impl.dart';
+import 'features/reminder/domain/repositories/reminder_repository.dart';
+import 'features/reminder/domain/usecases/add_reminder_use_case.dart';
+import 'features/reminder/domain/usecases/delete_reminder_use_case.dart' show DeleteReminderUseCase;
+import 'features/reminder/domain/usecases/get_reminders_use_case.dart';
+import 'features/reminder/domain/usecases/update_reminder_use_case.dart';
+import 'features/reminder/presentation/cubit/reminder_cubit.dart';
 import 'features/task/data/datasource/task_remote_data_source.dart';
 import 'features/task/data/repositories/task_repository_impl.dart';
 import 'features/task/domain/repositories/task_repository.dart';
@@ -241,6 +251,45 @@ class FrameFlowApp extends StatelessWidget {
                 context.read<MasterRepository>(),
               ),
         ),
+        RepositoryProvider<ReminderLocalDataSource>(
+          create: (_) => ReminderLocalDataSource(
+            Hive.box<ReminderModel>('reminders'),
+          ),
+        ),
+
+        RepositoryProvider<ReminderRepository>(
+          create: (context) => ReminderRepositoryImpl(
+            context.read<ReminderLocalDataSource>(),
+          ),
+        ),
+
+        RepositoryProvider<AddReminderUseCase>(
+          create: (context) =>
+              AddReminderUseCase(
+                context.read<ReminderRepository>(),
+              ),
+        ),
+
+        RepositoryProvider<GetRemindersUseCase>(
+          create: (context) =>
+              GetRemindersUseCase(
+                context.read<ReminderRepository>(),
+              ),
+        ),
+
+        RepositoryProvider<UpdateReminderUseCase>(
+          create: (context) =>
+              UpdateReminderUseCase(
+                context.read<ReminderRepository>(),
+              ),
+        ),
+
+        RepositoryProvider<DeleteReminderUseCase>(
+          create: (context) =>
+              DeleteReminderUseCase(
+                context.read<ReminderRepository>(),
+              ),
+        ),
 
       ],
       child: MultiBlocProvider(
@@ -309,6 +358,14 @@ class FrameFlowApp extends StatelessWidget {
             create: (context) => MasterCubit(
               getPrioritiesUseCase: context.read<GetPrioritiesUseCase>(),
               getTaskStatusesUseCase: context.read<GetTaskStatusesUseCase>(),
+            ),
+          ),
+          BlocProvider<ReminderCubit>(
+            create: (context) => ReminderCubit(
+              addReminderUseCase: context.read<AddReminderUseCase>(),
+              getRemindersUseCase: context.read<GetRemindersUseCase>(),
+              updateReminderUseCase: context.read<UpdateReminderUseCase>(),
+              deleteReminderUseCase: context.read<DeleteReminderUseCase>(),
             ),
           ),
         ],

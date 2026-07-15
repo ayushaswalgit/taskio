@@ -7,6 +7,7 @@ import '../../../home/presentation/screens/home_screen.dart';
 import '../../../master/presentation/cubit/master_cubit.dart';
 import '../../../navigation/presentation/widgets/premium_bottom_nav.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
+import '../../../reminder/presentation/screens/reminder_screen.dart';
 import '../../../statistics/presentation/screens/statistics_screen.dart';
 import '../../../tasks_home/presentation/screens/task_home_screen.dart';
 import '../../../upload/presentation/screens/upload_screen.dart';
@@ -34,7 +35,8 @@ class _MainShellScaffoldState extends State<MainShellScaffold> {
 
   static const _pages = <Widget>[
     HomeScreen(),
-    DashboardScreen(),
+    ReminderScreen(),
+  /*  DashboardScreen(),*/
     StatisticsScreen(),
     UploadScreen(),
     ProfileScreen(),

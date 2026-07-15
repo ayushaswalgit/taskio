@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/models/notification_model.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_text_styles.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -9,6 +11,9 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/screens/login_screen.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
+import '../widgets/edit_profile_bottom_sheet.dart';
+import '../widgets/profile_avatar.dart';
+import '../widgets/profile_edit_button.dart';
 
 
 class ProfileScreen extends StatefulWidget {
@@ -30,6 +35,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton:   FloatingActionButton(
+        onPressed: () async {
+          await NotificationService.instance.show(
+            NotificationModel(
+              id: 1,
+              title: 'Hello Bro 👋',
+              body: 'Ye meri first notification hai!',
+            ),
+          );
+        },
+      ),
       backgroundColor: AppColors.bg,
       body: SafeArea(
         child: BlocBuilder<ProfileCubit, ProfileState>(
@@ -46,44 +62,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(user.role, style: AppTextStyles.muted),
                 ],
                 SizedBox(height: 20.h),
-                AppCard(
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28.r,
-                        backgroundColor: AppColors.greenSoft,
-                        backgroundImage: user.hasProfileImage
-                            ? NetworkImage(user.profileImageUrl)
-                            : null,
-                        child: user.hasProfileImage
-                            ? null
-                            : Text(
-                                user.initials,
-                                style: AppTextStyles.body.copyWith(
-                                  color: AppColors.green,
-                                  fontWeight: FontWeight.w800,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AppCard(
+                      child: Row(
+                        children: [
+                          ProfileAvatar(
+                            initials: user.initials,
+                            imageUrl: user.hasProfileImage ? user.profileImageUrl : null,
+                          ),
+                          SizedBox(width: 14.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user.name.isEmpty ? 'Guest' : user.name,
+                                  style: AppTextStyles.h2,
                                 ),
-                              ),
+                                SizedBox(height: 4.h),
+                                Text(
+                                  user.email.isEmpty ? '—' : user.email,
+                                  style: AppTextStyles.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: 36.w),
+                        ],
                       ),
-                      SizedBox(width: 14.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.name.isEmpty ? 'Guest' : user.name,
-                              style: AppTextStyles.h2,
-                            ),
-                            SizedBox(height: 4.h),
-                            Text(
-                              user.email.isEmpty ? '—' : user.email,
-                              style: AppTextStyles.muted,
-                            ),
-                          ],
+                    ),
+                    Positioned(
+                      top: 10.h,
+                      right: 10.w,
+                      child: ProfileEditButton(
+                        onPressed: () => EditProfileBottomSheet.show(
+                          context,
+                          user: user,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: 12.h),
                 AppCard(

@@ -151,8 +151,8 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (tasks.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                   Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24.w),
                     child: Center(child: Text('No tasks yet')),
                   )
                 else
@@ -161,13 +161,10 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                       task: task,
                       onToggle: () => context.read<TaskCubit>().toggleTaskCompletion(task.id),
                       onEdit: () => _showTaskFormDialog(context, task: task),
-                      onDelete: () => context.read<TaskCubit>().deleteTask(
-                            task.id,
-                            refreshGoalId: _goal.id,
-                          ),
+                      onDelete: () => _confirmDeleteTask(context, task),
                     ),
                   ),
-                const SizedBox(height: 100),
+                 SizedBox(height: 100.h),
               ],
             ),
           );
@@ -175,7 +172,39 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
       ),
     );
   }
+  Future<void> _confirmDeleteTask(
+      BuildContext context,
+      TaskEntity task,
+      ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Task'),
+          content: const Text(
+            'Are you sure you want to delete this task?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
 
+    if (confirmed != true || !mounted) return;
+
+    context.read<TaskCubit>().deleteTask(
+      task.id,
+      refreshGoalId: _goal.id,
+    );
+  }
   Future<void> _showGoalFormDialog(BuildContext context) async {
     final titleController = TextEditingController(text: _goal.title);
     final descriptionController = TextEditingController(text: _goal.description);

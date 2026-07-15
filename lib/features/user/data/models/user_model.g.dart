@@ -20,8 +20,8 @@ class UserModelAdapter extends TypeAdapter<UserModel> {
       id: fields[0] as String,
       name: fields[1] as String,
       email: fields[2] as String,
-      profileImageUrl: fields[3] as String? ?? '',
-      role: fields[4] as String? ?? '',
+      profileImageUrl: fields[3] as String,
+      role: fields[4] as String,
     );
   }
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/utils/app_colors.dart';
 import '../../domain/entities/goal_entity.dart';
 import '../cubit/goal_cubit.dart';
 import '../cubit/goal_state.dart';
@@ -19,135 +19,106 @@ class _GoalListScreenState extends State<GoalListScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<GoalCubit>().loadGoals();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<GoalCubit>().loadGoals();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<GoalCubit, GoalState>(
-      listener: (context, state) {
-        if (state.status == GoalStatus.error && state.errorMessage.isNotEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_formatError(state.errorMessage))),
-          );
-        }
-      },
-      builder: (context, state) {
-        if (state.isLoading && state.goals.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
-        }
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        title: const Text('All Goals'),
+        backgroundColor: AppColors.card,
+        foregroundColor: AppColors.text,
+        elevation: 0,
+      ),
+      body: BlocConsumer<GoalCubit, GoalState>(
+        listener: (context, state) {
+          if (state.status == GoalStatus.error &&
+              state.errorMessage.isNotEmpty &&
+              state.goals.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(_formatError(state.errorMessage))),
+            );
+          }
+        },
+        builder: (context, state) {
+          if (state.isLoading && state.goals.isEmpty) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.green),
+            );
+          }
 
-        return Stack(
-          children: [
-            RefreshIndicator(
-              onRefresh: () => context.read<GoalCubit>().loadGoals(),
-              child: state.goals.isEmpty
-                  ? ListView(
-                      children: [
-                        SizedBox(height: 120.h),
-                        const Center(child: Text('No goals yet')),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 88.h),
-                      itemCount: state.goals.length,
-                      separatorBuilder: (_, __) => SizedBox(height: 10.h),
-                      itemBuilder: (context, index) {
-                        final goal = state.goals[index];
-                        return _GoalTile(
-                          goal: goal,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => GoalDetailsScreen(goal: goal),
-                              ),
-                            );
-                          },
-                          onToggle: () => context.read<GoalCubit>().toggleGoalCompletion(goal.id),
-                          onEdit: () => _showGoalFormDialog(context, goal: goal),
-                          onDelete: () => context.read<GoalCubit>().deleteGoal(goal.id),
-                        );
-                      },
+          if (state.status == GoalStatus.error && state.goals.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24.w),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline, size: 48.r, color: AppColors.muted),
+                    SizedBox(height: 12.h),
+                    Text(
+                      _formatError(state.errorMessage),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14.sp, color: AppColors.muted),
                     ),
-            ),
-            if (state.isLoading && state.goals.isNotEmpty)
-              const Positioned(
-                top: 8,
-                left: 0,
-                right: 0,
-                child: LinearProgressIndicator(),
+                    SizedBox(height: 16.h),
+                    FilledButton(
+                      onPressed: () => context.read<GoalCubit>().loadGoals(),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
-            Positioned(
-              right: 16.w,
-              bottom: 16.h,
-              child: FloatingActionButton(
-                onPressed: () => _showGoalFormDialog(context),
-                child: const Icon(Icons.add),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+            );
+          }
 
-  Future<void> _showGoalFormDialog(BuildContext context, {GoalEntity? goal}) async {
-    final titleController = TextEditingController(text: goal?.title ?? '');
-    final descriptionController = TextEditingController(text: goal?.description ?? '');
-    final isEdit = goal != null;
-
-    final submitted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(isEdit ? 'Edit Goal' : 'Create Goal'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          return Stack(
             children: [
-              AppTextField(controller: titleController, hintText: 'Title'),
-              SizedBox(height: 12.h),
-              AppTextField(
-                controller: descriptionController,
-                hintText: 'Description (optional)',
+              RefreshIndicator(
+                color: AppColors.green,
+                onRefresh: () => context.read<GoalCubit>().loadGoals(),
+                child: state.goals.isEmpty
+                    ? ListView(
+                        children: [
+                          SizedBox(height: 120.h),
+                          const Center(child: Text('No goals yet')),
+                        ],
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
+                        itemCount: state.goals.length,
+                        separatorBuilder: (_, __) => SizedBox(height: 10.h),
+                        itemBuilder: (context, index) {
+                          final goal = state.goals[index];
+                          return _GoalCard(
+                            goal: goal,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => GoalDetailsScreen(goal: goal),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
               ),
+              if (state.isLoading && state.goals.isNotEmpty)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(color: AppColors.green),
+                ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(isEdit ? 'Update' : 'Create'),
-            ),
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
-
-    if (submitted != true || !context.mounted) return;
-
-    final title = titleController.text.trim();
-    if (title.isEmpty) return;
-
-    final cubit = context.read<GoalCubit>();
-    final description = descriptionController.text.trim();
-    final descriptionValue = description.isEmpty ? null : description;
-
-    if (isEdit) {
-      await cubit.updateGoal(
-        goal.id,
-        title: title,
-        description: descriptionValue,
-      );
-    } else {
-      await cubit.createGoal(
-        color: 'blue',
-        title: title,
-        description: descriptionValue,
-      );
-    }
   }
 
   String _formatError(String message) {
@@ -155,44 +126,123 @@ class _GoalListScreenState extends State<GoalListScreen> {
   }
 }
 
-class _GoalTile extends StatelessWidget {
-  const _GoalTile({
+class _GoalCard extends StatelessWidget {
+  const _GoalCard({
     required this.goal,
     required this.onTap,
-    required this.onToggle,
-    required this.onEdit,
-    required this.onDelete,
   });
 
   final GoalEntity goal;
   final VoidCallback onTap;
-  final VoidCallback onToggle;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final goalColor = GoalColorHelper.fromString(goal.color);
+    final colorLabel = _colorLabel(goal.color);
+    final statusLabel = goal.isCompleted ? 'Completed' : 'In Progress';
+    final progressValue = goal.isCompleted ? 1.0 : 0.0;
+
     return Card(
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
-        leading: Checkbox(
-          value: goal.isCompleted,
-          onChanged: (_) => onToggle(),
-        ),
-        title: Text(
-          goal.title,
-          style: TextStyle(
-            fontSize: 15.sp,
-            decoration: goal.isCompleted ? TextDecoration.lineThrough : null,
+        borderRadius: BorderRadius.circular(12.r),
+        child: Padding(
+          padding: EdgeInsets.all(14.w),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 4.w,
+                height: 52.h,
+                decoration: BoxDecoration(
+                  color: goalColor,
+                  borderRadius: BorderRadius.circular(4.r),
+                ),
+              ),
+              SizedBox(width: 12.w),
+              Icon(
+                goal.isCompleted ? Icons.check_circle : Icons.circle_outlined,
+                color: goal.isCompleted ? AppColors.green : AppColors.muted,
+                size: 22.r,
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      goal.title,
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w600,
+                        decoration:
+                            goal.isCompleted ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    if (goal.description.isNotEmpty) ...[
+                      SizedBox(height: 4.h),
+                      Text(
+                        goal.description,
+                        style: TextStyle(fontSize: 13.sp, color: AppColors.muted),
+                      ),
+                    ],
+                    SizedBox(height: 8.h),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8.r),
+                      child: LinearProgressIndicator(
+                        value: progressValue,
+                        minHeight: 6.h,
+                        backgroundColor: AppColors.greenSoft,
+                        color: AppColors.green,
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    Wrap(
+                      spacing: 8.w,
+                      runSpacing: 6.h,
+                      children: [
+                        _InfoChip(label: 'Color', value: colorLabel),
+                        _InfoChip(label: 'Status', value: statusLabel),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: AppColors.muted, size: 22.r),
+            ],
           ),
         ),
-        subtitle: goal.description.isEmpty ? null : Text(goal.description),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(icon: const Icon(Icons.edit_outlined), onPressed: onEdit),
-            IconButton(icon: const Icon(Icons.delete_outline), onPressed: onDelete),
-          ],
+      ),
+    );
+  }
+
+  String _colorLabel(String? color) {
+    final value = (color ?? 'blue').trim();
+    if (value.isEmpty) return 'Blue';
+    return value[0].toUpperCase() + value.substring(1).toLowerCase();
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: AppColors.greenSoft,
+        borderRadius: BorderRadius.circular(8.r),
+      ),
+      child: Text(
+        '$label: $value',
+        style: TextStyle(
+          fontSize: 11.sp,
+          color: AppColors.green,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

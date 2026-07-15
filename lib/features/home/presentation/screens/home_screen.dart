@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:frameflow/core/widgets/custom_scaffold.dart';
 
+import '../../../../core/models/notification_model.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../goal/domain/entities/goal_entity.dart';
 import '../../../goal/presentation/screens/goal_details_screen.dart';
+import '../../../goal/presentation/screens/goal_list_screen.dart';
 import '../../../task/domain/entities/task_entity.dart';
 import '../../../task/presentation/screens/all_tasks_screen.dart';
 import '../../../user/domain/entities/user_entity.dart';
@@ -54,47 +58,45 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        return CustomScaffold(
-       /*   floatingActionButton: FloatingActionButton(
-            onPressed: () {},
-            child: const Icon(Icons.add),
-          ),*/
+        return CustomScaffold(floatingActionButton:
+            FloatingActionButton(
+              onPressed: () async {
+                await NotificationService.instance.show(
+                  NotificationModel(
+                    id: 1,
+                    title: 'Hello Bro 👋',
+                    body: 'Ye meri first notification hai!',
+                  ),
+                );
+              },
+            ),
           body: SafeArea(
             child: RefreshIndicator(
-              onRefresh: () =>
-                  context.read<HomeCubit>().loadDashboard(),
+              onRefresh: () => context.read<HomeCubit>().loadDashboard(),
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
                   _HomeHeader(user: dashboard.user),
-
                   const SizedBox(height: 25),
-
-                  GestureDetector(onTap: (){
-
-
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => GoalDetailsScreen(
-                          goal: dashboard.currentGoal!,
-                        ),
-                      ),
-                    );
-                  },
-
+                  GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => GoalDetailsScreen(
+                              goal: dashboard.currentGoal!,
+                            ),
+                          ),
+                        );
+                      },
                       child: _CurrentGoalCard(goal: dashboard.currentGoal)),
-
                   const SizedBox(height: 25),
-
                   _TodayProgressCard(
                     progress: dashboard.progress,
                     completed: dashboard.completedTasks,
                     total: dashboard.todayTasks.length,
                   ),
-
                   const SizedBox(height: 25),
-
                   _TodayTaskSection(
                     tasks: dashboard.todayTasks.take(5).toList(growable: false),
                   ),
@@ -107,6 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.user,
@@ -129,6 +132,7 @@ class _HomeHeader extends StatelessWidget {
     );
   }
 }
+
 class _CurrentGoalCard extends StatelessWidget {
   const _CurrentGoalCard({
     required this.goal,
@@ -138,16 +142,46 @@ class _CurrentGoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Text(
-          goal?.title ?? "No Current Goal",
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              "New Goal",
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const GoalListScreen(),
+                  ),
+                );
+              },
+              child: const Text("See All"),
+            ),
+          ],
         ),
-      ),
+        SizedBox(height: 12.h),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(
+              goal?.title ?? "No Current Goal",
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
+
 class _TodayProgressCard extends StatelessWidget {
   const _TodayProgressCard({
     required this.progress,
@@ -168,15 +202,11 @@ class _TodayProgressCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text("Today's Progress"),
-
             const SizedBox(height: 10),
-
             LinearProgressIndicator(
               value: progress,
             ),
-
             const SizedBox(height: 10),
-
             Text(
               "$completed / $total Completed",
             ),
@@ -186,6 +216,7 @@ class _TodayProgressCard extends StatelessWidget {
     );
   }
 }
+
 class _TodayTaskSection extends StatelessWidget {
   const _TodayTaskSection({
     required this.tasks,
@@ -198,11 +229,9 @@ class _TodayTaskSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-
             const Text(
               "Today's Tasks",
               style: TextStyle(
@@ -210,7 +239,6 @@ class _TodayTaskSection extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             TextButton(
               onPressed: () {
                 Navigator.push(
@@ -224,9 +252,7 @@ class _TodayTaskSection extends StatelessWidget {
             ),
           ],
         ),
-
         const SizedBox(height: 12),
-
         if (tasks.isEmpty)
           const Card(
             child: Padding(
@@ -240,12 +266,10 @@ class _TodayTaskSection extends StatelessWidget {
           )
         else
           ...tasks.map(
-                (task) => Card(
+            (task) => Card(
               child: ListTile(
                 leading: Icon(
-                  task.isCompleted
-                      ? Icons.check_circle
-                      : Icons.circle_outlined,
+                  task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
                 ),
                 title: Text(task.title),
                 subtitle: Text(task.description),
