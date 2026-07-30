@@ -2,6 +2,7 @@ import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/goal_hive_model.dart';
+import 'package:frameflow/features/sync/enums/sync_action.dart';
 
 class GoalLocalDataSource {
   final Box<GoalHiveModel> _box;
@@ -29,12 +30,16 @@ class GoalLocalDataSource {
   }
 
   List<GoalHiveModel> getGoals() {
+    return _box.values.where((g) => !g.isDeleted).toList();
+  }
+
+  List<GoalHiveModel> getAllRawGoals() {
     return _box.values.toList();
   }
 
   GoalHiveModel? getGoalById(int id) {
     try {
-      return _box.values.firstWhere((g) => g.id == id);
+      return _box.values.firstWhere((g) => g.id == id && !g.isDeleted);
     } catch (_) {
       return null;
     }
@@ -58,6 +63,8 @@ class GoalLocalDataSource {
       color: color,
       clientUuid: const Uuid().v4(),
       syncStatus: 'pending',
+      isDeleted: false,
+      syncAction: SyncAction.create,
     );
     await _box.put(newId, model);
     return model;
@@ -72,9 +79,16 @@ class GoalLocalDataSource {
     if (existing == null) {
       throw Exception('Goal with id $id not found');
     }
+    final nextAction =
+        (existing.serverId == null || existing.syncAction == SyncAction.create)
+            ? SyncAction.create
+            : SyncAction.update;
+
     final updated = existing.copyWith(
       title: title ?? existing.title,
       description: description ?? existing.description,
+      syncAction: nextAction,
+      syncStatus: 'pending',
     );
     await _box.put(id, updated);
     return updated;
@@ -82,9 +96,23 @@ class GoalLocalDataSource {
 
   Future<void> deleteGoal(int id) async {
     final existing = getGoalById(id);
-    if (existing != null) {
+    if (existing == null) return;
+
+    if (existing.serverId == null || existing.syncAction == SyncAction.create) {
       await _box.delete(id);
+    } else {
+      final updated = existing.copyWith(
+        isDeleted: true,
+        deletedAt: DateTime.now(),
+        syncAction: SyncAction.delete,
+        syncStatus: 'pending',
+      );
+      await _box.put(id, updated);
     }
+  }
+
+  Future<void> hardDeleteGoal(int id) async {
+    await _box.delete(id);
   }
 
   Future<GoalHiveModel> toggleGoalCompletion(int id) async {
@@ -92,8 +120,15 @@ class GoalLocalDataSource {
     if (existing == null) {
       throw Exception('Goal with id $id not found');
     }
+    final nextAction =
+        (existing.serverId == null || existing.syncAction == SyncAction.create)
+            ? SyncAction.create
+            : SyncAction.update;
+
     final updated = existing.copyWith(
       isCompleted: !existing.isCompleted,
+      syncAction: nextAction,
+      syncStatus: 'pending',
     );
     await _box.put(id, updated);
     return updated;

@@ -2,6 +2,7 @@ import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/task_entity.dart';
+import 'package:frameflow/features/sync/enums/sync_action.dart';
 
 part 'task_hive_model.g.dart';
 
@@ -49,7 +50,17 @@ class TaskHiveModel extends HiveObject {
   @HiveField(13)
   final String syncStatus;
 
-  bool get isSynced => serverId != null && syncStatus == 'synced';
+  @HiveField(14)
+  final bool isDeleted;
+
+  @HiveField(15)
+  final DateTime? deletedAt;
+
+  @HiveField(16)
+  final SyncAction syncAction;
+
+  bool get isSynced =>
+      serverId != null && syncStatus == 'synced' && syncAction == SyncAction.none && !isDeleted;
 
   TaskHiveModel({
     required this.id,
@@ -66,18 +77,30 @@ class TaskHiveModel extends HiveObject {
     this.serverId,
     String? clientUuid,
     String? syncStatus,
+    this.isDeleted = false,
+    this.deletedAt,
+    SyncAction? syncAction,
   })  : clientUuid = (clientUuid == null || clientUuid.isEmpty)
             ? const Uuid().v4()
             : clientUuid,
         syncStatus = (syncStatus == null || syncStatus.isEmpty)
             ? 'pending'
-            : syncStatus;
+            : syncStatus,
+        syncAction = syncAction ??
+            (serverId == null
+                ? SyncAction.create
+                : (syncStatus == 'synced'
+                    ? SyncAction.none
+                    : SyncAction.create));
 
   factory TaskHiveModel.fromEntity(
     TaskEntity entity, {
     int? serverId,
     String? clientUuid,
     String? syncStatus,
+    bool isDeleted = false,
+    DateTime? deletedAt,
+    SyncAction? syncAction,
   }) {
     return TaskHiveModel(
       id: entity.id,
@@ -94,6 +117,9 @@ class TaskHiveModel extends HiveObject {
       serverId: serverId,
       clientUuid: clientUuid,
       syncStatus: syncStatus,
+      isDeleted: isDeleted,
+      deletedAt: deletedAt,
+      syncAction: syncAction,
     );
   }
 
@@ -128,6 +154,9 @@ class TaskHiveModel extends HiveObject {
     int? serverId,
     String? clientUuid,
     String? syncStatus,
+    bool? isDeleted,
+    DateTime? deletedAt,
+    SyncAction? syncAction,
   }) {
     return TaskHiveModel(
       id: id ?? this.id,
@@ -144,6 +173,9 @@ class TaskHiveModel extends HiveObject {
       serverId: serverId ?? this.serverId,
       clientUuid: clientUuid ?? this.clientUuid,
       syncStatus: syncStatus ?? this.syncStatus,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncAction: syncAction ?? this.syncAction,
     );
   }
 }

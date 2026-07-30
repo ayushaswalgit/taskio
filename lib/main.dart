@@ -5,6 +5,7 @@ import 'app.dart';
 import 'core/services/notification_service.dart';
 import 'features/goal/data/models/goal_hive_model.dart';
 import 'features/reminder/data/models/reminder_model.dart';
+import 'features/sync/enums/sync_action.dart';
 import 'features/task/data/models/task_hive_model.dart';
 import 'features/user/data/models/user_model.dart';
 
@@ -15,6 +16,7 @@ void main() async {
   Hive.registerAdapter(ReminderModelAdapter());
   Hive.registerAdapter(GoalHiveModelAdapter());
   Hive.registerAdapter(TaskHiveModelAdapter());
+  Hive.registerAdapter(SyncActionAdapter());
   await Hive.openBox<UserModel>('userBox');
   await Hive.openBox<ReminderModel>('reminders');
   await Hive.openBox<GoalHiveModel>('goals');

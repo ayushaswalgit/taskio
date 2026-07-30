@@ -2,6 +2,7 @@ import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/task_hive_model.dart';
+import 'package:frameflow/features/sync/enums/sync_action.dart';
 
 class TaskLocalDataSource {
   final Box<TaskHiveModel> _box;
@@ -29,16 +30,20 @@ class TaskLocalDataSource {
   }
 
   List<TaskHiveModel> getTasks() {
+    return _box.values.where((t) => !t.isDeleted).toList();
+  }
+
+  List<TaskHiveModel> getAllRawTasks() {
     return _box.values.toList();
   }
 
   List<TaskHiveModel> getTasksByGoalId(int goalId) {
-    return _box.values.where((t) => t.goalId == goalId).toList();
+    return _box.values.where((t) => t.goalId == goalId && !t.isDeleted).toList();
   }
 
   TaskHiveModel? getTaskById(int id) {
     try {
-      return _box.values.firstWhere((t) => t.id == id);
+      return _box.values.firstWhere((t) => t.id == id && !t.isDeleted);
     } catch (_) {
       return null;
     }
@@ -67,6 +72,8 @@ class TaskLocalDataSource {
       dueDate: dueDate ?? DateTime.now(),
       clientUuid: const Uuid().v4(),
       syncStatus: 'pending',
+      isDeleted: false,
+      syncAction: SyncAction.create,
     );
     await _box.put(newId, model);
     return model;
@@ -82,10 +89,17 @@ class TaskLocalDataSource {
     if (existing == null) {
       throw Exception('Task with id $id not found');
     }
+    final nextAction =
+        (existing.serverId == null || existing.syncAction == SyncAction.create)
+            ? SyncAction.create
+            : SyncAction.update;
+
     final updated = existing.copyWith(
       title: title ?? existing.title,
       description: description ?? existing.description,
       goalId: goalId ?? existing.goalId,
+      syncAction: nextAction,
+      syncStatus: 'pending',
     );
     await _box.put(id, updated);
     return updated;
@@ -93,9 +107,23 @@ class TaskLocalDataSource {
 
   Future<void> deleteTask(int id) async {
     final existing = getTaskById(id);
-    if (existing != null) {
+    if (existing == null) return;
+
+    if (existing.serverId == null || existing.syncAction == SyncAction.create) {
       await _box.delete(id);
+    } else {
+      final updated = existing.copyWith(
+        isDeleted: true,
+        deletedAt: DateTime.now(),
+        syncAction: SyncAction.delete,
+        syncStatus: 'pending',
+      );
+      await _box.put(id, updated);
     }
+  }
+
+  Future<void> hardDeleteTask(int id) async {
+    await _box.delete(id);
   }
 
   Future<TaskHiveModel> toggleTaskCompletion(int id) async {
@@ -104,9 +132,16 @@ class TaskLocalDataSource {
       throw Exception('Task with id $id not found');
     }
     final newIsCompleted = !existing.isCompleted;
+    final nextAction =
+        (existing.serverId == null || existing.syncAction == SyncAction.create)
+            ? SyncAction.create
+            : SyncAction.update;
+
     final updated = existing.copyWith(
       isCompleted: newIsCompleted,
       statusId: newIsCompleted ? 3 : 1,
+      syncAction: nextAction,
+      syncStatus: 'pending',
     );
     await _box.put(id, updated);
     return updated;

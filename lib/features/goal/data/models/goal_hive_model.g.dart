@@ -25,13 +25,16 @@ class GoalHiveModelAdapter extends TypeAdapter<GoalHiveModel> {
       serverId: fields[5] as int?,
       clientUuid: fields[6] as String?,
       syncStatus: fields[7] as String?,
+      isDeleted: fields[8] as bool,
+      deletedAt: fields[9] as DateTime?,
+      syncAction: fields[10] as SyncAction?,
     );
   }
 
   @override
   void write(BinaryWriter writer, GoalHiveModel obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -47,7 +50,13 @@ class GoalHiveModelAdapter extends TypeAdapter<GoalHiveModel> {
       ..writeByte(6)
       ..write(obj.clientUuid)
       ..writeByte(7)
-      ..write(obj.syncStatus);
+      ..write(obj.syncStatus)
+      ..writeByte(8)
+      ..write(obj.isDeleted)
+      ..writeByte(9)
+      ..write(obj.deletedAt)
+      ..writeByte(10)
+      ..write(obj.syncAction);
   }
 
   @override

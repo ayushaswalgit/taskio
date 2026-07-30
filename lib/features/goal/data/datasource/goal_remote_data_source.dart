@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/utils/api_response_parser.dart';
@@ -40,10 +40,11 @@ class GoalRemoteDataSource {
     int id, {
     String? title,
     String? description,
+    String? color,
   }) async {
     final response = await _dio.patch<Map<String, dynamic>>(
       ApiConstants.goalById(id),
-      data: _buildBody(title: title, description: description),
+      data: _buildBody(title: title, description: description, color: color),
     );
     return ApiResponseParser.parseObject(response.data);
   }
