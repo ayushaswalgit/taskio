@@ -7,6 +7,7 @@ class AddReminderUseCase {
   AddReminderUseCase(this.repository);
 
   Future<void> call(ReminderEntity reminder) {
+    print("[REMINDER_DEBUG] 3. AddReminderUseCase.call invoked");
     return repository.addReminder(reminder);
   }
 }

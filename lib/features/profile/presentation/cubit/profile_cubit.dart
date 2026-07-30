@@ -26,6 +26,14 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  void clear() {
+    emit(const ProfileState(
+      status: ProfileStatus.initial,
+      user: UserEntity(id: '', name: 'Guest', email: ''),
+    ));
+  }
+
+
   void removeImage (){
 
 

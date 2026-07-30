@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app.dart';
 import 'core/services/notification_service.dart';
+import 'features/goal/data/models/goal_hive_model.dart';
 import 'features/reminder/data/models/reminder_model.dart';
+import 'features/task/data/models/task_hive_model.dart';
 import 'features/user/data/models/user_model.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   Hive.registerAdapter(UserModelAdapter());
+  Hive.registerAdapter(ReminderModelAdapter());
+  Hive.registerAdapter(GoalHiveModelAdapter());
+  Hive.registerAdapter(TaskHiveModelAdapter());
   await Hive.openBox<UserModel>('userBox');
   await Hive.openBox<ReminderModel>('reminders');
+  await Hive.openBox<GoalHiveModel>('goals');
+  await Hive.openBox<TaskHiveModel>('tasks');
   await NotificationService.instance.initialize();
 
   runApp(const FrameFlowApp());

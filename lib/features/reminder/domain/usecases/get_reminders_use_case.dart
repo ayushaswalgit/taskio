@@ -7,6 +7,7 @@ class GetRemindersUseCase {
   GetRemindersUseCase(this.repository);
 
   Future<List<ReminderEntity>> call() {
+    print("[REMINDER_DEBUG] 8. GetRemindersUseCase.call invoked");
     return repository.getReminders();
   }
 }

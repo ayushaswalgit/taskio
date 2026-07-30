@@ -1,6 +1,5 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:meta/meta.dart';
 
 import '../../domain/entities/home_dashboard_entity.dart';
 import '../../domain/usecases/load_home_dashboard_use_case.dart';

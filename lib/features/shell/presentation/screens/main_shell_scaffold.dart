@@ -1,23 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../dashboard/presentation/screens/dashboard_screen.dart';
-import '../../../goal/presentation/screens/goal_list_screen.dart';
+import '../../../ai/presentation/screens/ai_screen.dart';
 import '../../../home/presentation/screens/home_screen.dart';
 import '../../../master/presentation/cubit/master_cubit.dart';
 import '../../../navigation/presentation/widgets/premium_bottom_nav.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
-import '../../../reminder/presentation/screens/reminder_screen.dart';
-import '../../../statistics/presentation/screens/statistics_screen.dart';
-import '../../../tasks_home/presentation/screens/task_home_screen.dart';
-import '../../../upload/presentation/screens/upload_screen.dart';
+import '../../../search/presentation/screens/search_screen.dart';
 import '../widgets/create_bottom_sheet.dart';
 
-
 class MainShellScaffold extends StatefulWidget {
-
-  final int index ;
-  const MainShellScaffold({super.key, this .index=0});
+  final int index;
+  const MainShellScaffold({super.key, this.index = 0});
 
   @override
   State<MainShellScaffold> createState() => _MainShellScaffoldState();
@@ -25,6 +19,7 @@ class MainShellScaffold extends StatefulWidget {
 
 class _MainShellScaffoldState extends State<MainShellScaffold> {
   late int _currentIndex;
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -33,25 +28,38 @@ class _MainShellScaffoldState extends State<MainShellScaffold> {
     context.read<MasterCubit>().loadMasters();
   }
 
-  static const _pages = <Widget>[
-    HomeScreen(),
-    ReminderScreen(),
-  /*  DashboardScreen(),*/
-    StatisticsScreen(),
-    UploadScreen(),
-    ProfileScreen(),
-  ];
+  @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _navigateToSearch() {
+    setState(() => _currentIndex = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchFocusNode.requestFocus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(floatingActionButton: FloatingActionButton(
-      onPressed:_showCreateBottomSheet,
-      child: const Icon(Icons.add),
-    ),floatingActionButtonLocation:
-    FloatingActionButtonLocation.centerDocked,
+    final pages = <Widget>[
+      HomeScreen(onSearchTap: _navigateToSearch),
+      SearchScreen(focusNode: _searchFocusNode),
+      const AiScreen(),
+      const ProfileScreen(),
+    ];
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'main_shell_fab',
+        onPressed: _showCreateBottomSheet,
+        child: const Icon(Icons.add),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: pages,
       ),
       bottomNavigationBar: PremiumBottomNav(
         currentIndex: _currentIndex,

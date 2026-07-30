@@ -24,4 +24,18 @@ class HomeDashboardEntity {
 
     return completedTasks / todayTasks.length;
   }
+
+  List<TaskEntity> get currentGoalTasks {
+    if (currentGoal == null) return const [];
+    return todayTasks.where((t) => t.goalId == currentGoal!.id).toList();
+  }
+
+  int get goalTotalTasks => currentGoalTasks.length;
+  int get goalCompletedTasks => currentGoalTasks.where((e) => e.isCompleted).length;
+  int get goalPendingTasks => goalTotalTasks - goalCompletedTasks;
+
+  double get goalProgress {
+    if (goalTotalTasks == 0) return 0.0;
+    return goalCompletedTasks / goalTotalTasks;
+  }
 }

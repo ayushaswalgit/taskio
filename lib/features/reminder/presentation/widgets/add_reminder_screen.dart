@@ -54,9 +54,19 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   Widget build(BuildContext context) {
 
     Future<void> _saveReminder() async {
-      if (_titleController.text.trim().isEmpty) return;
+      debugPrint("[REMINDER_DEBUG] 1. AddReminderScreen._saveReminder called");
+      debugPrint("[REMINDER_DEBUG] Title: '${_titleController.text}'");
+      debugPrint("[REMINDER_DEBUG] Date: $_selectedDate, Time: $_selectedTime");
 
-      if (_selectedDate == null || _selectedTime == null) return;
+      if (_titleController.text.trim().isEmpty) {
+        debugPrint("[REMINDER_DEBUG] ABORTED: Title is empty");
+        return;
+      }
+
+      if (_selectedDate == null || _selectedTime == null) {
+        debugPrint("[REMINDER_DEBUG] ABORTED: Date or Time is null");
+        return;
+      }
 
       final reminderDateTime = DateTime(
         _selectedDate!.year,
@@ -67,7 +77,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
       );
 
       final reminder = ReminderEntity(
-        id: DateTime.now().millisecondsSinceEpoch,
+        id:  DateTime.now().millisecondsSinceEpoch % 2147483647,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         reminderTime: reminderDateTime,
@@ -75,7 +85,9 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         updatedAt: DateTime.now(),
       );
 
+      debugPrint("[REMINDER_DEBUG] 1a. Calling ReminderCubit.addReminder for id: ${reminder.id}");
       await context.read<ReminderCubit>().addReminder(reminder);
+      debugPrint("[REMINDER_DEBUG] 1b. Finished ReminderCubit.addReminder call");
 
       if (!mounted) return;
 

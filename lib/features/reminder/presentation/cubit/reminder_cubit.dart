@@ -26,10 +26,12 @@ class ReminderCubit extends Cubit<ReminderState> {
         super(const ReminderState());
 
   Future<void> loadReminders() async {
+    print("[REMINDER_DEBUG] 10. ReminderCubit.loadReminders called");
     emit(state.copyWith(isLoading: true));
 
     try {
       final reminders = await _getRemindersUseCase();
+      print("[REMINDER_DEBUG] 10a. loadReminders fetched ${reminders.length} reminders from usecase");
 
       emit(
         state.copyWith(
@@ -37,7 +39,9 @@ class ReminderCubit extends Cubit<ReminderState> {
           reminders: reminders,
         ),
       );
-    } catch (e) {
+      print("[REMINDER_DEBUG] 10b. Emitted new state with ${reminders.length} reminders");
+    } catch (e, stack) {
+      print("[REMINDER_DEBUG] ERROR in loadReminders: $e\n$stack");
       emit(
         state.copyWith(
           isLoading: false,
@@ -48,11 +52,17 @@ class ReminderCubit extends Cubit<ReminderState> {
   }
 
   Future<void> addReminder(ReminderEntity reminder) async {
+    print("[REMINDER_DEBUG] 2. ReminderCubit.addReminder called for: ${reminder.title}");
     try {
+      print("[REMINDER_DEBUG] 2a. Executing AddReminderUseCase");
       await _addReminderUseCase(reminder);
+      print("[REMINDER_DEBUG] 2b. AddReminderUseCase executed successfully");
 
+      print("[REMINDER_DEBUG] 2c. Calling loadReminders()");
       await loadReminders();
-    } catch (e) {
+      print("[REMINDER_DEBUG] 2d. loadReminders completed after save");
+    } catch (e, stack) {
+      print("[REMINDER_DEBUG] ERROR in addReminder: $e\n$stack");
       emit(
         state.copyWith(
           errorMessage: e.toString(),

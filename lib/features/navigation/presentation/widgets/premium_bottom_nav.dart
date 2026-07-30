@@ -38,29 +38,27 @@ class PremiumBottomNav extends StatelessWidget {
             _Item(
               label: 'Home',
               icon: 'assets/images/home_bottom_nav.png',
-
               isActive: currentIndex == 0,
               onTap: () => onTabSelected(0),
             ),
-
             _Item(
-              label: 'Reminder',
-              icon: 'assets/images/profile_bottom_nav.png',
-
+              label: 'Search',
+              icon: 'assets/images/search.png',
               isActive: currentIndex == 1,
               onTap: () => onTabSelected(1),
-            ),  _Item(
+            ),
+            SizedBox(width: 40.w),
+            _Item(
+              label: 'AI',
+              icon: 'assets/images/ai.png',
+              isActive: currentIndex == 2,
+              onTap: () => onTabSelected(2),
+            ),
+            _Item(
               label: 'Profile',
               icon: 'assets/images/profile_bottom_nav.png',
-
-              isActive: currentIndex == 4,
-              onTap: () => onTabSelected(4),
-            ), _Item(
-              label: 'Profile',
-              icon: 'assets/images/profile_bottom_nav.png',
-
-              isActive: currentIndex == 4,
-              onTap: () => onTabSelected(4),
+              isActive: currentIndex == 3,
+              onTap: () => onTabSelected(3),
             ),
           ],
         ),

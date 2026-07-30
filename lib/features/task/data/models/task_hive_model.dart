@@ -1,0 +1,150 @@
+import 'package:hive/hive.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../domain/entities/task_entity.dart';
+
+part 'task_hive_model.g.dart';
+
+@HiveType(typeId: 3)
+class TaskHiveModel extends HiveObject {
+  @HiveField(0)
+  final int id;
+
+  @HiveField(1)
+  final String title;
+
+  @HiveField(2)
+  final String description;
+
+  @HiveField(3)
+  final int? goalId;
+
+  @HiveField(4)
+  final bool isCompleted;
+
+  @HiveField(5)
+  final int? priorityId;
+
+  @HiveField(6)
+  final int? statusId;
+
+  @HiveField(7)
+  final String? priorityName;
+
+  @HiveField(8)
+  final String? statusName;
+
+  @HiveField(9)
+  final String? goalName;
+
+  @HiveField(10)
+  final DateTime? dueDate;
+
+  @HiveField(11)
+  final int? serverId;
+
+  @HiveField(12)
+  final String clientUuid;
+
+  @HiveField(13)
+  final String syncStatus;
+
+  bool get isSynced => serverId != null && syncStatus == 'synced';
+
+  TaskHiveModel({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.goalId,
+    this.isCompleted = false,
+    this.priorityId,
+    this.statusId,
+    this.priorityName,
+    this.statusName,
+    this.goalName,
+    this.dueDate,
+    this.serverId,
+    String? clientUuid,
+    String? syncStatus,
+  })  : clientUuid = (clientUuid == null || clientUuid.isEmpty)
+            ? const Uuid().v4()
+            : clientUuid,
+        syncStatus = (syncStatus == null || syncStatus.isEmpty)
+            ? 'pending'
+            : syncStatus;
+
+  factory TaskHiveModel.fromEntity(
+    TaskEntity entity, {
+    int? serverId,
+    String? clientUuid,
+    String? syncStatus,
+  }) {
+    return TaskHiveModel(
+      id: entity.id,
+      title: entity.title,
+      description: entity.description,
+      goalId: entity.goalId,
+      isCompleted: entity.isCompleted,
+      priorityId: entity.priorityId,
+      statusId: entity.statusId,
+      priorityName: entity.priorityName,
+      statusName: entity.statusName,
+      goalName: entity.goalName,
+      dueDate: entity.dueDate,
+      serverId: serverId,
+      clientUuid: clientUuid,
+      syncStatus: syncStatus,
+    );
+  }
+
+  TaskEntity toEntity() {
+    return TaskEntity(
+      id: id,
+      title: title,
+      description: description,
+      goalId: goalId,
+      isCompleted: isCompleted,
+      priorityId: priorityId,
+      statusId: statusId,
+      priorityName: priorityName,
+      statusName: statusName,
+      goalName: goalName,
+      dueDate: dueDate,
+    );
+  }
+
+  TaskHiveModel copyWith({
+    int? id,
+    String? title,
+    String? description,
+    int? goalId,
+    bool? isCompleted,
+    int? priorityId,
+    int? statusId,
+    String? priorityName,
+    String? statusName,
+    String? goalName,
+    DateTime? dueDate,
+    int? serverId,
+    String? clientUuid,
+    String? syncStatus,
+  }) {
+    return TaskHiveModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      goalId: goalId ?? this.goalId,
+      isCompleted: isCompleted ?? this.isCompleted,
+      priorityId: priorityId ?? this.priorityId,
+      statusId: statusId ?? this.statusId,
+      priorityName: priorityName ?? this.priorityName,
+      statusName: statusName ?? this.statusName,
+      goalName: goalName ?? this.goalName,
+      dueDate: dueDate ?? this.dueDate,
+      serverId: serverId ?? this.serverId,
+      clientUuid: clientUuid ?? this.clientUuid,
+      syncStatus: syncStatus ?? this.syncStatus,
+    );
+  }
+}
+

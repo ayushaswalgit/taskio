@@ -1,4 +1,4 @@
- import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -6,7 +6,6 @@ import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_text_styles.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
-import '../../../auth/presentation/screens/login_screen.dart';
 import '../../../shell/presentation/screens/main_shell_scaffold.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -31,15 +30,15 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthCubit, AuthState>(
+      // Fire once: when the auth check finishes (isChecking → not isChecking).
       listenWhen: (previous, current) =>
-      previous.isChecking && !current.isChecking,
+          previous.isChecking && !current.isChecking,
       listener: (context, state) {
-        final next = state.isAuthenticated
-            ? const MainShellScaffold()
-            : const LoginScreen();
-
+        // Always enter the main shell.
+        // AuthCubit now holds the correct state (authenticated / unauthenticated)
+        // so the rest of the app (e.g. Profile tab) can react to it.
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => next),
+          MaterialPageRoute<void>(builder: (_) => const MainShellScaffold()),
         );
       },
       child: Scaffold(

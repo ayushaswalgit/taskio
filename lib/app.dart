@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:frameflow/features/task/domain/usecases/get_task_by_goal.dart';
 import 'package:hive/hive.dart';
+import 'app/app_view.dart';
 import 'core/network/dio_client.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/auth/data/datasource/auth_local_data_source.dart';
@@ -13,9 +14,12 @@ import 'features/auth/domain/usecases/login_use_case.dart';
 import 'features/auth/domain/usecases/logout_use_case.dart';
 import 'features/auth/domain/usecases/register_use_case.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
+import 'features/goal/data/datasource/goal_local_data_source.dart';
 import 'features/goal/data/datasource/goal_remote_data_source.dart';
-import 'features/goal/data/repositories/goal_repository_impl.dart';
+import 'features/goal/data/repositories/goal_local_repository_impl.dart';
 import 'features/goal/domain/repositories/goal_repository.dart';
+import 'features/sync/presentation/cubit/sync_cubit.dart';
+import 'features/sync/services/sync_service.dart';
 import 'features/goal/domain/usecases/create_goal_use_case.dart';
 import 'features/goal/domain/usecases/delete_goal_use_case.dart';
 import 'features/goal/domain/usecases/get_goal_by_id_use_case.dart';
@@ -23,7 +27,7 @@ import 'features/goal/domain/usecases/get_goals_use_case.dart';
 import 'features/goal/domain/usecases/toggle_goal_completion_use_case.dart';
 import 'features/goal/domain/usecases/update_goal_use_case.dart';
 import 'features/goal/presentation/cubit/goal_cubit.dart';
-import 'app/app_view.dart';
+import 'features/search/presentation/cubit/search_cubit.dart';
 import 'features/home/domain/usecases/load_home_dashboard_use_case.dart';
 import 'features/home/presentation/cubit/home_cubit.dart';
 import 'features/master/data/datasource/master_remote_data_source.dart';
@@ -41,8 +45,9 @@ import 'features/reminder/domain/usecases/delete_reminder_use_case.dart' show De
 import 'features/reminder/domain/usecases/get_reminders_use_case.dart';
 import 'features/reminder/domain/usecases/update_reminder_use_case.dart';
 import 'features/reminder/presentation/cubit/reminder_cubit.dart';
+import 'features/task/data/datasource/task_local_data_source.dart';
 import 'features/task/data/datasource/task_remote_data_source.dart';
-import 'features/task/data/repositories/task_repository_impl.dart';
+import 'features/task/data/repositories/task_local_repository_impl.dart';
 import 'features/task/domain/repositories/task_repository.dart';
 import 'features/task/domain/usecases/create_task_use_case.dart';
 import 'features/task/domain/usecases/delete_task_use_case.dart';
@@ -130,19 +135,35 @@ class FrameFlowApp extends StatelessWidget {
           create: (context) =>
               VideoRepositoryImpl(remoteDataSource: context.read<VideoRemoteDataSource>()),
         ),
+        RepositoryProvider<GoalLocalDataSource>(
+          create: (_) => GoalLocalDataSource(),
+        ),
         RepositoryProvider<GoalRemoteDataSource>(
           create: (_) => GoalRemoteDataSource(dio: dioClient.dio),
         ),
         RepositoryProvider<GoalRepository>(
-          create: (context) =>
-              GoalRepositoryImpl(remoteDataSource: context.read<GoalRemoteDataSource>()),
+          create: (context) => GoalLocalRepositoryImpl(
+            localDataSource: context.read<GoalLocalDataSource>(),
+          ),
+        ),
+        RepositoryProvider<TaskLocalDataSource>(
+          create: (_) => TaskLocalDataSource(),
         ),
         RepositoryProvider<TaskRemoteDataSource>(
           create: (_) => TaskRemoteDataSource(dio: dioClient.dio),
         ),
         RepositoryProvider<TaskRepository>(
-          create: (context) =>
-              TaskRepositoryImpl(remoteDataSource: context.read<TaskRemoteDataSource>()),
+          create: (context) => TaskLocalRepositoryImpl(
+            localDataSource: context.read<TaskLocalDataSource>(),
+          ),
+        ),
+        RepositoryProvider<SyncService>(
+          create: (context) => SyncService(
+            goalLocal: context.read<GoalLocalDataSource>(),
+            taskLocal: context.read<TaskLocalDataSource>(),
+            goalRemote: context.read<GoalRemoteDataSource>(),
+            taskRemote: context.read<TaskRemoteDataSource>(),
+          ),
         ),
         RepositoryProvider<CheckAuthStatusUseCase>(
           create: (context) => CheckAuthStatusUseCase(context.read<AuthRepository>()),
@@ -302,6 +323,12 @@ class FrameFlowApp extends StatelessWidget {
               logoutUseCase: context.read<LogoutUseCase>(),
             )..checkAuthStatus(),
           ),
+          BlocProvider<SyncCubit>(
+            create: (context) => SyncCubit(
+              syncService: context.read<SyncService>(),
+              authCubit: context.read<AuthCubit>(),
+            ),
+          ),
           BlocProvider<UserCubit>(
             create: (context) => UserCubit(getUsersUseCase: context.read<GetUsersUseCase>()),
           ),
@@ -366,6 +393,12 @@ class FrameFlowApp extends StatelessWidget {
               getRemindersUseCase: context.read<GetRemindersUseCase>(),
               updateReminderUseCase: context.read<UpdateReminderUseCase>(),
               deleteReminderUseCase: context.read<DeleteReminderUseCase>(),
+            ),
+          ),
+          BlocProvider<SearchCubit>(
+            create: (context) => SearchCubit(
+              goalRepository: context.read<GoalRepository>(),
+              taskRepository: context.read<TaskRepository>(),
             ),
           ),
         ],

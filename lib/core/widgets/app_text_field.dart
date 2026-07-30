@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.validator,
     this.textInputAction,
+    this.suffixIcon,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
   final TextInputAction? textInputAction;
+  final Widget? suffixIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +39,7 @@ class AppTextField extends StatelessWidget {
       style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w500),
       decoration: InputDecoration(
         hintText: hintText,
+        suffixIcon: suffixIcon,
         filled: true,
         fillColor: readOnly ? AppColors.bg : AppColors.card,
         hintStyle: TextStyle(

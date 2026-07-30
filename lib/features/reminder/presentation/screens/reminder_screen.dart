@@ -31,6 +31,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       floatingActionButton: FloatingActionButton(
+        heroTag: 'reminder_fab',
         backgroundColor: AppColors.green,
         onPressed: () {
           Navigator.push(
@@ -70,6 +71,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
               Expanded(
                 child: BlocBuilder<ReminderCubit, ReminderState>(
                   builder: (context, state) {
+                    print("[REMINDER_DEBUG] 11. ReminderScreen BlocBuilder rebuild triggered: isLoading=${state.isLoading}, remindersCount=${state.reminders.length}, error=${state.errorMessage}");
                     if (state.isLoading) {
                       return const Center(
                         child: CircularProgressIndicator(),

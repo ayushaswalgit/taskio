@@ -1,7 +1,7 @@
 import '../../../goal/domain/repositories/goal_repository.dart';
 import '../../../task/domain/repositories/task_repository.dart';
+import '../../../user/domain/entities/user_entity.dart';
 import '../../../user/domain/repositories/cached_user_repository.dart';
-import '../../../user/domain/repositories/user_repository.dart';
 import '../entities/home_dashboard_entity.dart';
 
 class LoadHomeDashboardUseCase {
@@ -18,10 +18,8 @@ class LoadHomeDashboardUseCase {
   final TaskRepository _taskRepository;
 
   Future<HomeDashboardEntity> call() async {
-    final user = await _cachedUserRepository.getCachedUser();
-    if (user == null) {
-      throw Exception('User not found');
-    }
+    final user = await _cachedUserRepository.getCachedUser() ??
+        const UserEntity(id: '', name: 'Guest', email: '');
     final goals = await _goalRepository.getGoals();
     final tasks = await _taskRepository.getTasks();
     final currentGoal = goals.isNotEmpty ? goals.first : null;

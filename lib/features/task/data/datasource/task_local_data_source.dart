@@ -1,0 +1,121 @@
+import 'package:hive/hive.dart';
+import 'package:uuid/uuid.dart';
+
+import '../models/task_hive_model.dart';
+
+class TaskLocalDataSource {
+  final Box<TaskHiveModel> _box;
+
+  TaskLocalDataSource({Box<TaskHiveModel>? box})
+      : _box = box ?? Hive.box<TaskHiveModel>('tasks') {
+    _normalizeLegacyRecords();
+  }
+
+  void _normalizeLegacyRecords() {
+    for (final key in _box.keys) {
+      final model = _box.get(key);
+      if (model != null) {
+        if (model.clientUuid.isEmpty || model.syncStatus.isEmpty) {
+          final normalized = model.copyWith(
+            clientUuid:
+                model.clientUuid.isEmpty ? const Uuid().v4() : model.clientUuid,
+            syncStatus:
+                model.syncStatus.isEmpty ? 'pending' : model.syncStatus,
+          );
+          _box.put(key, normalized);
+        }
+      }
+    }
+  }
+
+  List<TaskHiveModel> getTasks() {
+    return _box.values.toList();
+  }
+
+  List<TaskHiveModel> getTasksByGoalId(int goalId) {
+    return _box.values.where((t) => t.goalId == goalId).toList();
+  }
+
+  TaskHiveModel? getTaskById(int id) {
+    try {
+      return _box.values.firstWhere((t) => t.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> updateTaskModel(TaskHiveModel model) async {
+    await _box.put(model.id, model);
+  }
+
+  Future<TaskHiveModel> createTask({
+    required String title,
+    String? description,
+    int? goalId,
+    required int priorityId,
+    DateTime? dueDate,
+  }) async {
+    final newId = _generateId();
+    final model = TaskHiveModel(
+      id: newId,
+      title: title,
+      description: description ?? '',
+      goalId: goalId,
+      isCompleted: false,
+      priorityId: priorityId,
+      statusId: 1,
+      dueDate: dueDate ?? DateTime.now(),
+      clientUuid: const Uuid().v4(),
+      syncStatus: 'pending',
+    );
+    await _box.put(newId, model);
+    return model;
+  }
+
+  Future<TaskHiveModel> updateTask(
+    int id, {
+    String? title,
+    String? description,
+    int? goalId,
+  }) async {
+    final existing = getTaskById(id);
+    if (existing == null) {
+      throw Exception('Task with id $id not found');
+    }
+    final updated = existing.copyWith(
+      title: title ?? existing.title,
+      description: description ?? existing.description,
+      goalId: goalId ?? existing.goalId,
+    );
+    await _box.put(id, updated);
+    return updated;
+  }
+
+  Future<void> deleteTask(int id) async {
+    final existing = getTaskById(id);
+    if (existing != null) {
+      await _box.delete(id);
+    }
+  }
+
+  Future<TaskHiveModel> toggleTaskCompletion(int id) async {
+    final existing = getTaskById(id);
+    if (existing == null) {
+      throw Exception('Task with id $id not found');
+    }
+    final newIsCompleted = !existing.isCompleted;
+    final updated = existing.copyWith(
+      isCompleted: newIsCompleted,
+      statusId: newIsCompleted ? 3 : 1,
+    );
+    await _box.put(id, updated);
+    return updated;
+  }
+
+  int _generateId() {
+    if (_box.isEmpty) return 1;
+    final maxId = _box.values.map((t) => t.id).reduce((a, b) => a > b ? a : b);
+    return maxId + 1;
+  }
+}
+
