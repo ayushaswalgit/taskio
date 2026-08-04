@@ -49,6 +49,26 @@ class TaskLocalDataSource {
     }
   }
 
+  TaskHiveModel? getTaskByClientUuid(String clientUuid) {
+    try {
+      return _box.values.firstWhere((t) => t.clientUuid == clientUuid);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  TaskHiveModel? getTaskByServerId(int serverId) {
+    try {
+      return _box.values.firstWhere((t) => t.serverId == serverId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int generateId() {
+    return _generateId();
+  }
+
   Future<void> updateTaskModel(TaskHiveModel model) async {
     await _box.put(model.id, model);
   }

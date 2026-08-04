@@ -5,6 +5,8 @@ import '../../goal/data/datasource/goal_remote_data_source.dart';
 import '../../task/data/datasource/task_local_data_source.dart';
 import '../../task/data/datasource/task_remote_data_source.dart';
 import 'package:frameflow/features/sync/enums/sync_action.dart';
+import '../../goal/data/models/goal_hive_model.dart';
+import '../../task/data/models/task_hive_model.dart';
 
 class SyncService {
   final GoalLocalDataSource _goalLocal;
@@ -56,6 +58,12 @@ class SyncService {
 
       // Step 6: Delete Goals
       await syncDeletedGoals();
+
+      // Step 7: Download and Merge Goals from Server
+      final serverGoalIdToLocalIdMap = await downloadAndMergeGoals();
+
+      // Step 8: Download and Merge Tasks from Server
+      await downloadAndMergeTasks(serverGoalIdToLocalIdMap);
 
       if (kDebugMode) {
         print('[SYNC] Full synchronization flow completed successfully.');
@@ -373,6 +381,258 @@ class SyncService {
         );
         await _goalLocal.updateGoalModel(failedGoal);
       }
+    }
+  }
+
+  Future<Map<int, int>> downloadAndMergeGoals() async {
+    final Map<int, int> serverGoalIdToLocalIdMap = {};
+
+    if (kDebugMode) {
+      print('[SYNC] Fetching Goals from server for download & merge...');
+    }
+
+    try {
+      final remoteGoals = await _goalRemote.getGoals();
+      if (kDebugMode) {
+        print('[SYNC] Received ${remoteGoals.length} Goal(s) from server.');
+      }
+
+      final Set<int> remoteServerIds = {};
+
+      for (final remoteGoal in remoteGoals) {
+        final int serverId = remoteGoal['id'] as int;
+        remoteServerIds.add(serverId);
+
+        final String title = remoteGoal['title'] as String? ?? '';
+        final String description = remoteGoal['description'] as String? ?? '';
+        final String? color = remoteGoal['color'] as String?;
+        final String? clientUuid = remoteGoal['clientUuid'] as String?;
+        final bool isCompleted = remoteGoal['isCompleted'] as bool? ??
+            (remoteGoal['progress'] == 100);
+
+        GoalHiveModel? localGoal;
+
+        if (clientUuid != null && clientUuid.isNotEmpty) {
+          localGoal = _goalLocal.getGoalByClientUuid(clientUuid);
+        }
+
+        localGoal ??= _goalLocal.getGoalByServerId(serverId);
+
+        if (localGoal != null) {
+          serverGoalIdToLocalIdMap[serverId] = localGoal.id;
+
+          // Conflict check: Local wins if pending or has un-synced action
+          if (localGoal.syncStatus == 'pending' ||
+              localGoal.syncAction != SyncAction.none) {
+            if (kDebugMode) {
+              print(
+                  '[SYNC] Local Goal "${localGoal.title}" has pending changes. Preserving local version.');
+            }
+            if (localGoal.serverId == null) {
+              final updatedWithServerId = localGoal.copyWith(serverId: serverId);
+              await _goalLocal.updateGoalModel(updatedWithServerId);
+            }
+          } else {
+            if (kDebugMode) {
+              print(
+                  '[SYNC] Overwriting local Goal "${localGoal.title}" (id: ${localGoal.id}) with server data.');
+            }
+            final updatedGoal = localGoal.copyWith(
+              title: title,
+              description: description,
+              color: color,
+              isCompleted: isCompleted,
+              serverId: serverId,
+              clientUuid: (clientUuid != null && clientUuid.isNotEmpty)
+                  ? clientUuid
+                  : localGoal.clientUuid,
+              syncStatus: 'synced',
+              syncAction: SyncAction.none,
+              isDeleted: false,
+            );
+            await _goalLocal.updateGoalModel(updatedGoal);
+          }
+        } else {
+          // ClientUuid does not exist locally -> Insert into Hive
+          final newId = _goalLocal.generateId();
+          serverGoalIdToLocalIdMap[serverId] = newId;
+
+          if (kDebugMode) {
+            print(
+                '[SYNC] Inserting new remote Goal "$title" (serverId: $serverId) into local Hive as id $newId...');
+          }
+
+          final newGoal = GoalHiveModel(
+            id: newId,
+            title: title,
+            description: description,
+            isCompleted: isCompleted,
+            color: color,
+            serverId: serverId,
+            clientUuid: clientUuid,
+            syncStatus: 'synced',
+            syncAction: SyncAction.none,
+            isDeleted: false,
+          );
+          await _goalLocal.updateGoalModel(newGoal);
+        }
+      }
+
+      // Cleanup step (Additional Requirement):
+      // Remove synced local goals whose serverId is NOT present in the server response.
+      final allLocalGoals = _goalLocal.getAllRawGoals();
+      for (final localGoal in allLocalGoals) {
+        if (localGoal.serverId != null &&
+            !remoteServerIds.contains(localGoal.serverId) &&
+            localGoal.syncStatus == 'synced' &&
+            localGoal.syncAction == SyncAction.none) {
+          if (kDebugMode) {
+            print(
+                '[SYNC] Goal "${localGoal.title}" (serverId: ${localGoal.serverId}) was deleted on server. Hard deleting locally.');
+          }
+          await _goalLocal.hardDeleteGoal(localGoal.id);
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[SYNC] Error during Goals download & merge: $e');
+      }
+      rethrow;
+    }
+
+    return serverGoalIdToLocalIdMap;
+  }
+
+  Future<void> downloadAndMergeTasks(
+      Map<int, int> serverGoalIdToLocalIdMap) async {
+    if (kDebugMode) {
+      print('[SYNC] Fetching Tasks from server for download & merge...');
+    }
+
+    try {
+      final remoteTasks = await _taskRemote.getTasks();
+      if (kDebugMode) {
+        print('[SYNC] Received ${remoteTasks.length} Task(s) from server.');
+      }
+
+      final Set<int> remoteServerIds = {};
+
+      for (final remoteTask in remoteTasks) {
+        final int serverId = remoteTask['id'] as int;
+        remoteServerIds.add(serverId);
+
+        final String title = remoteTask['title'] as String? ?? '';
+        final String description = remoteTask['description'] as String? ?? '';
+        final String? clientUuid = remoteTask['clientUuid'] as String?;
+        final int? serverGoalId = remoteTask['goalId'] as int?;
+        final int priorityId = remoteTask['priorityId'] as int? ?? 2;
+        final int statusId = remoteTask['taskStatusId'] as int? ?? 1;
+        final bool isCompleted = statusId == 3;
+        final DateTime? dueDate = remoteTask['dueDate'] != null
+            ? DateTime.tryParse(remoteTask['dueDate'].toString())
+            : null;
+
+        // Map remote goalId to local Goal Hive model ID
+        int? localGoalId;
+        if (serverGoalId != null) {
+          localGoalId = serverGoalIdToLocalIdMap[serverGoalId];
+          if (localGoalId == null) {
+            final localGoal = _goalLocal.getGoalByServerId(serverGoalId);
+            localGoalId = localGoal?.id;
+          }
+        }
+
+        TaskHiveModel? localTask;
+
+        if (clientUuid != null && clientUuid.isNotEmpty) {
+          localTask = _taskLocal.getTaskByClientUuid(clientUuid);
+        }
+
+        localTask ??= _taskLocal.getTaskByServerId(serverId);
+
+        if (localTask != null) {
+          // Conflict check: Local wins if pending or has un-synced action
+          if (localTask.syncStatus == 'pending' ||
+              localTask.syncAction != SyncAction.none) {
+            if (kDebugMode) {
+              print(
+                  '[SYNC] Local Task "${localTask.title}" has pending changes. Preserving local version.');
+            }
+            if (localTask.serverId == null) {
+              final updatedWithServerId = localTask.copyWith(serverId: serverId);
+              await _taskLocal.updateTaskModel(updatedWithServerId);
+            }
+          } else {
+            if (kDebugMode) {
+              print(
+                  '[SYNC] Overwriting local Task "${localTask.title}" (id: ${localTask.id}) with server data.');
+            }
+            final updatedTask = localTask.copyWith(
+              title: title,
+              description: description,
+              goalId: localGoalId ?? localTask.goalId,
+              isCompleted: isCompleted,
+              priorityId: priorityId,
+              statusId: statusId,
+              dueDate: dueDate ?? localTask.dueDate,
+              serverId: serverId,
+              clientUuid: (clientUuid != null && clientUuid.isNotEmpty)
+                  ? clientUuid
+                  : localTask.clientUuid,
+              syncStatus: 'synced',
+              syncAction: SyncAction.none,
+              isDeleted: false,
+            );
+            await _taskLocal.updateTaskModel(updatedTask);
+          }
+        } else {
+          // ClientUuid does not exist locally -> Insert into Hive
+          final newId = _taskLocal.generateId();
+
+          if (kDebugMode) {
+            print(
+                '[SYNC] Inserting new remote Task "$title" (serverId: $serverId) into local Hive as id $newId...');
+          }
+
+          final newTask = TaskHiveModel(
+            id: newId,
+            title: title,
+            description: description,
+            goalId: localGoalId,
+            isCompleted: isCompleted,
+            priorityId: priorityId,
+            statusId: statusId,
+            dueDate: dueDate ?? DateTime.now(),
+            serverId: serverId,
+            clientUuid: clientUuid,
+            syncStatus: 'synced',
+            syncAction: SyncAction.none,
+            isDeleted: false,
+          );
+          await _taskLocal.updateTaskModel(newTask);
+        }
+      }
+
+      // Cleanup step (Additional Requirement):
+      // Remove synced local tasks whose serverId is NOT present in the server response.
+      final allLocalTasks = _taskLocal.getAllRawTasks();
+      for (final localTask in allLocalTasks) {
+        if (localTask.serverId != null &&
+            !remoteServerIds.contains(localTask.serverId) &&
+            localTask.syncStatus == 'synced' &&
+            localTask.syncAction == SyncAction.none) {
+          if (kDebugMode) {
+            print(
+                '[SYNC] Task "${localTask.title}" (serverId: ${localTask.serverId}) was deleted on server. Hard deleting locally.');
+          }
+          await _taskLocal.hardDeleteTask(localTask.id);
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[SYNC] Error during Tasks download & merge: $e');
+      }
+      rethrow;
     }
   }
 }

@@ -45,6 +45,26 @@ class GoalLocalDataSource {
     }
   }
 
+  GoalHiveModel? getGoalByClientUuid(String clientUuid) {
+    try {
+      return _box.values.firstWhere((g) => g.clientUuid == clientUuid);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  GoalHiveModel? getGoalByServerId(int serverId) {
+    try {
+      return _box.values.firstWhere((g) => g.serverId == serverId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int generateId() {
+    return _generateId();
+  }
+
   Future<void> updateGoalModel(GoalHiveModel model) async {
     await _box.put(model.id, model);
   }
