@@ -53,12 +53,14 @@ class TaskLocalRepositoryImpl implements TaskRepository {
     String? title,
     String? description,
     int? goalId,
+    Object? dueDate,
   }) async {
     final model = await _localDataSource.updateTask(
       id,
       title: title,
       description: description,
       goalId: goalId,
+      dueDate: dueDate,
     );
     return model.toEntity();
   }

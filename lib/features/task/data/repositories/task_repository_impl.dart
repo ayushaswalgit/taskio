@@ -26,6 +26,7 @@ class TaskRepositoryImpl implements TaskRepository {
         title: title,
         description: description,
         goalId: goalId,
+        dueDate: dueDate,
       );
       return TaskModel.fromJson(raw).toEntity();
     } on DioException catch (e) {
@@ -76,6 +77,7 @@ class TaskRepositoryImpl implements TaskRepository {
     String? title,
     String? description,
     int? goalId,
+    Object? dueDate,
   }) async {
     try {
       final raw = await _remoteDataSource.updateTask(
@@ -83,6 +85,7 @@ class TaskRepositoryImpl implements TaskRepository {
         title: title,
         description: description,
         goalId: goalId,
+        dueDate: dueDate,
       );
       return TaskModel.fromJson(raw).toEntity();
     } on DioException catch (e) {

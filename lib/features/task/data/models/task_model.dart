@@ -12,6 +12,7 @@ class TaskModel {
     this.priorityName,
     this.statusName,
     this.goalName,
+    this.dueDate,
   });
 
   final int id;
@@ -24,6 +25,7 @@ class TaskModel {
   final String? priorityName;
   final String? statusName;
   final String? goalName;
+  final DateTime? dueDate;
 
   factory TaskModel.fromJson(Map<String, dynamic> json) {
     final priorityRef = json['priority'];
@@ -43,6 +45,9 @@ class TaskModel {
       priorityName: _nestedName(priorityRef),
       statusName: _nestedName(statusRef),
       goalName: _nestedName(goalRef),
+      dueDate: json['dueDate'] != null
+          ? DateTime.tryParse(json['dueDate'].toString())
+          : null,
     );
   }
 
@@ -58,6 +63,7 @@ class TaskModel {
       priorityName: priorityName,
       statusName: statusName,
       goalName: goalName,
+      dueDate: dueDate,
     );
   }
 

@@ -70,6 +70,7 @@ class TaskCubit extends Cubit<TaskState> {
     String? description,
     int? goalId,
     required int priorityId,
+    DateTime? dueDate,
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
     try {
@@ -78,6 +79,7 @@ class TaskCubit extends Cubit<TaskState> {
         description: description,
         goalId: goalId,
         priorityId: priorityId,
+        dueDate: dueDate,
       );
       await _refreshTasks(goalId: goalId ?? state.activeGoalId);
     } catch (e) {
@@ -90,6 +92,7 @@ class TaskCubit extends Cubit<TaskState> {
     String? title,
     String? description,
     int? goalId,
+    Object? dueDate,
     int? refreshGoalId,
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
@@ -99,6 +102,7 @@ class TaskCubit extends Cubit<TaskState> {
         title: title,
         description: description,
         goalId: goalId,
+        dueDate: dueDate,
       );
       await _refreshTasks(goalId: refreshGoalId ?? state.activeGoalId);
     } catch (e) {

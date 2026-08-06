@@ -174,6 +174,7 @@ class SyncService {
           goalId: serverGoalId,
           priorityId: task.priorityId ?? 2,
           clientUuid: task.clientUuid,
+          dueDate: task.dueDate,
         );
 
         final serverId = response['id'] as int?;
@@ -281,6 +282,7 @@ class SyncService {
           description: task.description,
           goalId: serverGoalId,
           priorityId: task.priorityId,
+          dueDate: task.dueDate,
         );
 
         if (kDebugMode) {
@@ -574,7 +576,7 @@ class SyncService {
               isCompleted: isCompleted,
               priorityId: priorityId,
               statusId: statusId,
-              dueDate: dueDate ?? localTask.dueDate,
+              dueDate: dueDate,
               serverId: serverId,
               clientUuid: (clientUuid != null && clientUuid.isNotEmpty)
                   ? clientUuid
@@ -602,7 +604,7 @@ class SyncService {
             isCompleted: isCompleted,
             priorityId: priorityId,
             statusId: statusId,
-            dueDate: dueDate ?? DateTime.now(),
+            dueDate: dueDate,
             serverId: serverId,
             clientUuid: clientUuid,
             syncStatus: 'synced',

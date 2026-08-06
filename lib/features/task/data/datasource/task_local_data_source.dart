@@ -89,7 +89,7 @@ class TaskLocalDataSource {
       isCompleted: false,
       priorityId: priorityId,
       statusId: 1,
-      dueDate: dueDate ?? DateTime.now(),
+      dueDate: dueDate,
       clientUuid: const Uuid().v4(),
       syncStatus: 'pending',
       isDeleted: false,
@@ -104,6 +104,7 @@ class TaskLocalDataSource {
     String? title,
     String? description,
     int? goalId,
+    Object? dueDate = _undefined,
   }) async {
     final existing = getTaskById(id);
     if (existing == null) {
@@ -118,12 +119,15 @@ class TaskLocalDataSource {
       title: title ?? existing.title,
       description: description ?? existing.description,
       goalId: goalId ?? existing.goalId,
+      dueDate: dueDate == _undefined ? existing.dueDate : dueDate as DateTime?,
       syncAction: nextAction,
       syncStatus: 'pending',
     );
     await _box.put(id, updated);
     return updated;
   }
+
+  static const _undefined = Object();
 
   Future<void> deleteTask(int id) async {
     final existing = getTaskById(id);

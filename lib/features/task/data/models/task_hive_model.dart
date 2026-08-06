@@ -150,7 +150,7 @@ class TaskHiveModel extends HiveObject {
     String? priorityName,
     String? statusName,
     String? goalName,
-    DateTime? dueDate,
+    Object? dueDate = _undefined,
     int? serverId,
     String? clientUuid,
     String? syncStatus,
@@ -169,7 +169,7 @@ class TaskHiveModel extends HiveObject {
       priorityName: priorityName ?? this.priorityName,
       statusName: statusName ?? this.statusName,
       goalName: goalName ?? this.goalName,
-      dueDate: dueDate ?? this.dueDate,
+      dueDate: dueDate == _undefined ? this.dueDate : dueDate as DateTime?,
       serverId: serverId ?? this.serverId,
       clientUuid: clientUuid ?? this.clientUuid,
       syncStatus: syncStatus ?? this.syncStatus,
@@ -179,4 +179,7 @@ class TaskHiveModel extends HiveObject {
     );
   }
 }
+
+const _undefined = Object();
+
 

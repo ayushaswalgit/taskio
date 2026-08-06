@@ -14,6 +14,7 @@ class TaskRemoteDataSource {
     int? goalId,
     required int priorityId,
     String? clientUuid,
+    DateTime? dueDate,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiConstants.tasks,
@@ -23,6 +24,7 @@ class TaskRemoteDataSource {
         goalId: goalId,
         priorityId: priorityId,
         clientUuid: clientUuid,
+        dueDate: dueDate,
       ),
     );
     return ApiResponseParser.parseObject(response.data);
@@ -38,6 +40,7 @@ class TaskRemoteDataSource {
     return ApiResponseParser.parseList(response.data);
   }
 
+
   Future<Map<String, dynamic>> getTaskById(int id) async {
     final response = await _dio.get<Map<String, dynamic>>(ApiConstants.taskById(id));
     return ApiResponseParser.parseObject(response.data);
@@ -49,6 +52,7 @@ class TaskRemoteDataSource {
     String? description,
     int? goalId,
     int? priorityId,
+    Object? dueDate = _undefined,
   }) async {
     final response = await _dio.patch<Map<String, dynamic>>(
       ApiConstants.taskById(id),
@@ -57,6 +61,7 @@ class TaskRemoteDataSource {
         description: description,
         goalId: goalId,
         priorityId: priorityId,
+        dueDate: dueDate,
       ),
     );
     return ApiResponseParser.parseObject(response.data);
@@ -79,6 +84,7 @@ class TaskRemoteDataSource {
     int? goalId,
     int? priorityId,
     String? clientUuid,
+    Object? dueDate = _undefined,
   }) {
     final body = <String, dynamic>{};
     if (title != null) body['title'] = title;
@@ -86,6 +92,11 @@ class TaskRemoteDataSource {
     if (goalId != null) body['goalId'] = goalId;
     if (priorityId != null) body['priorityId'] = priorityId;
     if (clientUuid != null) body['clientUuid'] = clientUuid;
+    if (dueDate != _undefined) {
+      body['dueDate'] = (dueDate as DateTime?)?.toIso8601String();
+    }
     return body;
   }
+
+  static const _undefined = Object();
 }

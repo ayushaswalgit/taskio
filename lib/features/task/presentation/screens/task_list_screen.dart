@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/entities/task_entity.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
+import 'task_details_screen.dart';
 
 class TaskListScreen extends StatefulWidget {
   const TaskListScreen({super.key});
@@ -55,6 +57,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         final task = state.tasks[index];
                         return _TaskTile(
                           task: task,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => TaskDetailsScreen(task: task),
+                              ),
+                            );
+                          },
                           onToggle: () => context.read<TaskCubit>().toggleTaskCompletion(task.id),
                           onEdit: () => _showTaskFormDialog(context, task: task),
                           onDelete: () => context.read<TaskCubit>().deleteTask(task.id),
@@ -86,42 +96,90 @@ class _TaskListScreenState extends State<TaskListScreen> {
   Future<void> _showTaskFormDialog(BuildContext context, {TaskEntity? task}) async {
     final titleController = TextEditingController(text: task?.title ?? '');
     final descriptionController = TextEditingController(text: task?.description ?? '');
-/*    final goalIdController = TextEditingController(text: task?.goalId);*/
+    DateTime? dueDate = task?.dueDate;
     final isEdit = task != null;
 
+    final cubit = context.read<TaskCubit>();
     final submitted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(isEdit ? 'Edit Task' : 'Create Task'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTextField(controller: titleController, hintText: 'Title'),
-                SizedBox(height: 12.h),
-                AppTextField(
-                  controller: descriptionController,
-                  hintText: 'Description (optional)',
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(isEdit ? 'Edit Task' : 'Create Task'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppTextField(controller: titleController, hintText: 'Title'),
+                    SizedBox(height: 12.h),
+                    AppTextField(
+                      controller: descriptionController,
+                      hintText: 'Description (optional)',
+                    ),
+                    SizedBox(height: 12.h),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.calendar_today_outlined),
+                      title: Text(
+                        dueDate == null
+                            ? "Set Due Date & Time"
+                            : DateFormatter.formatDateTime(dueDate),
+                        style: TextStyle(fontSize: 13.sp),
+                      ),
+                      trailing: dueDate != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                setDialogState(() {
+                                  dueDate = null;
+                                });
+                              },
+                            )
+                          : const Icon(Icons.arrow_forward_ios, size: 14),
+                      onTap: () async {
+                        final now = DateTime.now();
+                        final pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: dueDate ?? now,
+                          firstDate: now.subtract(const Duration(days: 365)),
+                          lastDate: now.add(const Duration(days: 365 * 5)),
+                        );
+                        if (pickedDate == null) return;
+                        if (!context.mounted) return;
+
+                        final initialTime = TimeOfDay.fromDateTime(dueDate ?? now);
+                        final pickedTime = await showTimePicker(
+                          context: context,
+                          initialTime: initialTime,
+                        );
+
+                        setDialogState(() {
+                          dueDate = DateTime(
+                            pickedDate.year,
+                            pickedDate.month,
+                            pickedDate.day,
+                            pickedTime?.hour ?? initialTime.hour,
+                            pickedTime?.minute ?? initialTime.minute,
+                          );
+                        });
+                      },
+                    ),
+                  ],
                 ),
-                SizedBox(height: 12.h),
-              /*  AppTextField(
-                  controller: goalIdController,
-                  hintText: 'Goal ID (optional)',
-                )*/
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(isEdit ? 'Update' : 'Create'),
+                ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(isEdit ? 'Update' : 'Create'),
-            ),
-          ],
+            );
+          },
         );
       },
     );
@@ -131,22 +189,22 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final title = titleController.text.trim();
     if (title.isEmpty) return;
 
-    final cubit = context.read<TaskCubit>();
     final description = descriptionController.text.trim();
     final descriptionValue = description.isEmpty ? null : description;
-/*    final goalId = goalIdController.text.trim();*/
 
     if (isEdit) {
       await cubit.updateTask(
         task.id,
         title: title,
         description: descriptionValue,
+        dueDate: dueDate,
       );
     } else {
       await cubit.createTask(
         title: title,
         description: descriptionValue,
         priorityId: 2,
+        dueDate: dueDate,
       );
     }
   }
@@ -159,12 +217,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
 class _TaskTile extends StatelessWidget {
   const _TaskTile({
     required this.task,
+    required this.onTap,
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
   });
 
   final TaskEntity task;
+  final VoidCallback onTap;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -173,6 +233,7 @@ class _TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
+        onTap: onTap,
         leading: Checkbox(
           value: task.isCompleted,
           onChanged: (_) => onToggle(),
@@ -188,7 +249,19 @@ class _TaskTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (task.description.isNotEmpty) Text(task.description),
-           // if (task.goalId.isNotEmpty) Text('Goal: ${task.goalId}'),
+            if (task.dueDate != null) ...[
+              SizedBox(height: 4.h),
+              Row(
+                children: [
+                  Icon(Icons.access_time, size: 14.r, color: Colors.grey),
+                  SizedBox(width: 4.w),
+                  Text(
+                    DateFormatter.formatShort(task.dueDate),
+                    style: TextStyle(fontSize: 12.sp, color: Colors.grey[700]),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
         trailing: Row(

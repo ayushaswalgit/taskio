@@ -20,6 +20,7 @@ abstract class TaskRepository {
     String? title,
     String? description,
     int? goalId,
+    Object? dueDate,
   });
 
   Future<void> deleteTask(int id);
