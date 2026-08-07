@@ -81,6 +81,7 @@ class SyncService {
       if (kDebugMode) {
         print('[SYNC] Error during synchronization: $e');
       }
+      rethrow;
     } finally {
       _isSyncing = false;
     }

@@ -20,7 +20,7 @@ class AppView extends StatelessWidget {
       minTextAdapt: true,
       builder: (context, _) => BlocListener<SyncCubit, SyncState>(
         listenWhen: (previous, current) =>
-            previous.status == SyncStatus.inProgress &&
+            previous.isSyncing &&
             current.status == SyncStatus.success,
         listener: (context, state) {
           context.read<GoalCubit>().loadGoals();

@@ -4,6 +4,7 @@ import 'package:frameflow/features/task/domain/usecases/get_task_by_goal.dart';
 import 'package:hive/hive.dart';
 import 'app/app_view.dart';
 import 'core/network/dio_client.dart';
+import 'core/network/network_info_service.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/auth/data/datasource/auth_local_data_source.dart';
 import 'features/auth/data/datasource/auth_remote_data_source.dart';
@@ -92,6 +93,9 @@ class FrameFlowApp extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<SecureStorageService>.value(value: storage),
+        RepositoryProvider<NetworkInfoService>(
+          create: (_) => NetworkInfoService(),
+        ),
         RepositoryProvider<AuthRemoteDataSource>(
           create: (_) => AuthRemoteDataSource(dio: dioClient.dio),
         ),
@@ -326,6 +330,7 @@ class FrameFlowApp extends StatelessWidget {
           BlocProvider<SyncCubit>(
             create: (context) => SyncCubit(
               syncService: context.read<SyncService>(),
+              networkInfoService: context.read<NetworkInfoService>(),
               authCubit: context.read<AuthCubit>(),
             ),
           ),
