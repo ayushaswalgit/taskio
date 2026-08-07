@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/utils/app_colors.dart';
+import '../../../../core/utils/date_formatter.dart';
+import '../../../task/domain/entities/due_date_category.dart';
 import '../../../task/domain/entities/task_entity.dart';
 
-/// Clean, responsive task card for HomeScreen task list.
+/// Clean, responsive task card with smart due date indicators.
 class TodayTaskTile extends StatelessWidget {
   final TaskEntity task;
   final VoidCallback? onTap;
@@ -20,15 +22,24 @@ class TodayTaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDone = task.isCompleted;
+    final isOverdue = task.isOverdue;
+    final isToday = task.isToday;
+
+    Color borderColor = const Color(0xFFEEF0F6);
+    if (isOverdue) {
+      borderColor = const Color(0xFFE53935).withValues(alpha: 0.4);
+    } else if (isToday && !isDone) {
+      borderColor = AppColors.green.withValues(alpha: 0.4);
+    }
 
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 5.h),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isOverdue ? const Color(0xFFFFEBEE).withValues(alpha: 0.3) : Colors.white,
         borderRadius: BorderRadius.circular(14.r),
         border: Border.all(
-          color: const Color(0xFFEEF0F6),
-          width: 1,
+          color: borderColor,
+          width: isOverdue || (isToday && !isDone) ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -52,31 +63,54 @@ class TodayTaskTile extends StatelessWidget {
                 GestureDetector(
                   onTap: onToggle,
                   behavior: HitTestBehavior.opaque,
-                  child: _StatusCircle(isCompleted: isDone),
+                  child: _StatusCircle(isCompleted: isDone, isOverdue: isOverdue),
                 ),
                 SizedBox(width: 12.w),
-                // Task details (title + optional goalName)
+                // Task details (title + optional goalName / description / due date)
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        task.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w500,
-                          color: isDone
-                              ? const Color(0xFF9FA5C0)
-                              : const Color(0xFF1A1D2E),
-                          decoration: isDone
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                          decorationColor: const Color(0xFF9FA5C0),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              task.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontFamily: 'Poppins',
+                                fontWeight: FontWeight.w500,
+                                color: isDone
+                                    ? const Color(0xFF9FA5C0)
+                                    : const Color(0xFF1A1D2E),
+                                decoration: isDone
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                decorationColor: const Color(0xFF9FA5C0),
+                              ),
+                            ),
+                          ),
+                          if (isOverdue) ...[
+                            SizedBox(width: 6.w),
+                            _DueDateBadge(
+                              label: 'Overdue',
+                              backgroundColor: const Color(0xFFE53935).withValues(alpha: 0.12),
+                              textColor: const Color(0xFFD32F2F),
+                              icon: Icons.warning_amber_rounded,
+                            ),
+                          ] else if (isToday && !isDone) ...[
+                            SizedBox(width: 6.w),
+                            _DueDateBadge(
+                              label: 'Today',
+                              backgroundColor: AppColors.green.withValues(alpha: 0.12),
+                              textColor: AppColors.green,
+                              icon: Icons.access_time_filled_rounded,
+                            ),
+                          ],
+                        ],
                       ),
                       if (task.goalName != null && task.goalName!.isNotEmpty) ...[
                         SizedBox(height: 3.h),
@@ -102,6 +136,20 @@ class TodayTaskTile extends StatelessWidget {
                             fontFamily: 'Poppins',
                             fontWeight: FontWeight.w400,
                             color: const Color(0xFF9FA5C0),
+                          ),
+                        ),
+                      ],
+                      if (task.dueDate != null) ...[
+                        SizedBox(height: 4.h),
+                        Text(
+                          'Due: ${DateFormatter.formatShort(task.dueDate)}',
+                          style: TextStyle(
+                            fontSize: 10.sp,
+                            fontFamily: 'Poppins',
+                            fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
+                            color: isOverdue
+                                ? const Color(0xFFD32F2F)
+                                : (isToday ? AppColors.green : const Color(0xFF9FA5C0)),
                           ),
                         ),
                       ],
@@ -155,9 +203,51 @@ class TodayTaskTile extends StatelessWidget {
   }
 }
 
+class _DueDateBadge extends StatelessWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color textColor;
+  final IconData icon;
+
+  const _DueDateBadge({
+    required this.label,
+    required this.backgroundColor,
+    required this.textColor,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(4.r),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 10.sp, color: textColor),
+          SizedBox(width: 3.w),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.sp,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatusCircle extends StatelessWidget {
   final bool isCompleted;
-  const _StatusCircle({required this.isCompleted});
+  final bool isOverdue;
+  const _StatusCircle({required this.isCompleted, required this.isOverdue});
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +267,10 @@ class _StatusCircle extends StatelessWidget {
       height: 24.w,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC4C7D7), width: 1.8),
+        border: Border.all(
+          color: isOverdue ? const Color(0xFFE53935) : const Color(0xFFC4C7D7),
+          width: 1.8,
+        ),
       ),
     );
   }

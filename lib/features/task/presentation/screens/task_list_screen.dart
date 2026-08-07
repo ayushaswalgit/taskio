@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../domain/entities/due_date_category.dart';
 import '../../domain/entities/task_entity.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
@@ -38,38 +40,82 @@ class _TaskListScreenState extends State<TaskListScreen> {
           return const Center(child: CircularProgressIndicator());
         }
 
+        final tasks = state.tasks;
+        final overdueTasks = tasks.where((t) => t.dueDateCategory == DueDateCategory.overdue).toList();
+        final todayTasks = tasks.where((t) => t.dueDateCategory == DueDateCategory.today).toList();
+        final upcomingTasks = tasks.where((t) => t.dueDateCategory == DueDateCategory.upcoming).toList();
+        final noDueDateTasks = tasks.where((t) => t.dueDateCategory == DueDateCategory.noDueDate).toList();
+        final completedTasks = tasks.where((t) => t.dueDateCategory == DueDateCategory.completed).toList();
+
         return Stack(
           children: [
             RefreshIndicator(
               onRefresh: () => context.read<TaskCubit>().loadTasks(),
-              child: state.tasks.isEmpty
+              child: tasks.isEmpty
                   ? ListView(
                       children: [
                         SizedBox(height: 120.h),
                         const Center(child: Text('No tasks yet')),
                       ],
                     )
-                  : ListView.separated(
+                  : ListView(
                       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 88.h),
-                      itemCount: state.tasks.length,
-                      separatorBuilder: (_, __) => SizedBox(height: 10.h),
-                      itemBuilder: (context, index) {
-                        final task = state.tasks[index];
-                        return _TaskTile(
-                          task: task,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => TaskDetailsScreen(task: task),
-                              ),
-                            );
-                          },
-                          onToggle: () => context.read<TaskCubit>().toggleTaskCompletion(task.id),
-                          onEdit: () => _showTaskFormDialog(context, task: task),
-                          onDelete: () => context.read<TaskCubit>().deleteTask(task.id),
-                        );
-                      },
+                      children: [
+                        if (overdueTasks.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'Overdue',
+                            count: overdueTasks.length,
+                            color: const Color(0xFFE53935),
+                            icon: Icons.warning_amber_rounded,
+                          ),
+                          SizedBox(height: 8.h),
+                          ...overdueTasks.map((t) => _buildTile(t)),
+                          SizedBox(height: 16.h),
+                        ],
+                        if (todayTasks.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'Today',
+                            count: todayTasks.length,
+                            color: AppColors.green,
+                            icon: Icons.today_rounded,
+                          ),
+                          SizedBox(height: 8.h),
+                          ...todayTasks.map((t) => _buildTile(t)),
+                          SizedBox(height: 16.h),
+                        ],
+                        if (upcomingTasks.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'Upcoming',
+                            count: upcomingTasks.length,
+                            color: const Color(0xFF5B6BE8),
+                            icon: Icons.upcoming_rounded,
+                          ),
+                          SizedBox(height: 8.h),
+                          ...upcomingTasks.map((t) => _buildTile(t)),
+                          SizedBox(height: 16.h),
+                        ],
+                        if (noDueDateTasks.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'No Due Date',
+                            count: noDueDateTasks.length,
+                            color: const Color(0xFF7A8099),
+                            icon: Icons.notes_rounded,
+                          ),
+                          SizedBox(height: 8.h),
+                          ...noDueDateTasks.map((t) => _buildTile(t)),
+                          SizedBox(height: 16.h),
+                        ],
+                        if (completedTasks.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'Completed',
+                            count: completedTasks.length,
+                            color: const Color(0xFF43A047),
+                            icon: Icons.task_alt_rounded,
+                          ),
+                          SizedBox(height: 8.h),
+                          ...completedTasks.map((t) => _buildTile(t)),
+                        ],
+                      ],
                     ),
             ),
             if (state.isLoading && state.tasks.isNotEmpty)
@@ -90,6 +136,26 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildTile(TaskEntity task) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8.h),
+      child: _TaskTile(
+        task: task,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => TaskDetailsScreen(task: task),
+            ),
+          );
+        },
+        onToggle: () => context.read<TaskCubit>().toggleTaskCompletion(task.id),
+        onEdit: () => _showTaskFormDialog(context, task: task),
+        onDelete: () => context.read<TaskCubit>().deleteTask(task.id),
+      ),
     );
   }
 
@@ -214,6 +280,56 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final int count;
+  final Color color;
+  final IconData icon;
+
+  const _SectionHeader({
+    required this.title,
+    required this.count,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18.sp, color: color),
+        SizedBox(width: 6.w),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 15.sp,
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        SizedBox(width: 8.w),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10.r),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 11.sp,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _TaskTile extends StatelessWidget {
   const _TaskTile({
     required this.task,
@@ -231,19 +347,78 @@ class _TaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOverdue = task.isOverdue;
+    final isToday = task.isToday;
+    final isDone = task.isCompleted;
+
+    Color borderColor = Colors.transparent;
+    if (isOverdue) {
+      borderColor = const Color(0xFFE53935).withValues(alpha: 0.4);
+    } else if (isToday && !isDone) {
+      borderColor = AppColors.green.withValues(alpha: 0.4);
+    }
+
     return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12.r),
+        side: BorderSide(color: borderColor, width: isOverdue || (isToday && !isDone) ? 1.5 : 0),
+      ),
+      color: isOverdue ? const Color(0xFFFFEBEE).withValues(alpha: 0.3) : Colors.white,
       child: ListTile(
         onTap: onTap,
         leading: Checkbox(
           value: task.isCompleted,
+          activeColor: AppColors.green,
           onChanged: (_) => onToggle(),
         ),
-        title: Text(
-          task.title,
-          style: TextStyle(
-            fontSize: 15.sp,
-            decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-          ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                task.title,
+                style: TextStyle(
+                  fontSize: 15.sp,
+                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                  color: isDone ? const Color(0xFF9FA5C0) : const Color(0xFF1A1D2E),
+                ),
+              ),
+            ),
+            if (isOverdue)
+              Container(
+                margin: EdgeInsets.only(left: 6.w),
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE53935).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(4.r),
+                ),
+                child: Text(
+                  'Overdue',
+                  style: TextStyle(
+                    fontSize: 10.sp,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFFD32F2F),
+                  ),
+                ),
+              )
+            else if (isToday && !isDone)
+              Container(
+                margin: EdgeInsets.only(left: 6.w),
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  color: AppColors.green.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(4.r),
+                ),
+                child: Text(
+                  'Today',
+                  style: TextStyle(
+                    fontSize: 10.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.green,
+                  ),
+                ),
+              ),
+          ],
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,11 +428,23 @@ class _TaskTile extends StatelessWidget {
               SizedBox(height: 4.h),
               Row(
                 children: [
-                  Icon(Icons.access_time, size: 14.r, color: Colors.grey),
+                  Icon(
+                    Icons.access_time,
+                    size: 14.r,
+                    color: isOverdue
+                        ? const Color(0xFFD32F2F)
+                        : (isToday ? AppColors.green : Colors.grey),
+                  ),
                   SizedBox(width: 4.w),
                   Text(
                     DateFormatter.formatShort(task.dueDate),
-                    style: TextStyle(fontSize: 12.sp, color: Colors.grey[700]),
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
+                      color: isOverdue
+                          ? const Color(0xFFD32F2F)
+                          : (isToday ? AppColors.green : Colors.grey[700]),
+                    ),
                   ),
                 ],
               ),

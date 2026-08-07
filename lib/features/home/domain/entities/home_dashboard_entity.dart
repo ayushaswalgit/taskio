@@ -1,4 +1,5 @@
 import '../../../goal/domain/entities/goal_entity.dart';
+import '../../../task/domain/entities/due_date_category.dart';
 import '../../../task/domain/entities/task_entity.dart';
 import '../../../user/domain/entities/user_entity.dart';
 
@@ -10,18 +11,30 @@ class HomeDashboardEntity {
   });
 
   final UserEntity user;
-
   final GoalEntity? currentGoal;
-
   final List<TaskEntity> todayTasks;
 
-  int get completedTasks => todayTasks.where((e) => e.isCompleted).length;
+  int get todayCount =>
+      todayTasks.where((e) => e.dueDateCategory == DueDateCategory.today).length;
 
-  int get pendingTasks => todayTasks.where((e) => !e.isCompleted).length;
+  int get upcomingCount =>
+      todayTasks.where((e) => e.dueDateCategory == DueDateCategory.upcoming).length;
+
+  int get overdueCount =>
+      todayTasks.where((e) => e.dueDateCategory == DueDateCategory.overdue).length;
+
+  int get completedCount =>
+      todayTasks.where((e) => e.dueDateCategory == DueDateCategory.completed).length;
+
+  int get noDueDateCount =>
+      todayTasks.where((e) => e.dueDateCategory == DueDateCategory.noDueDate).length;
+
+  int get completedTasks => completedCount;
+
+  int get pendingTasks => todayTasks.length - completedCount;
 
   double get progress {
     if (todayTasks.isEmpty) return 0;
-
     return completedTasks / todayTasks.length;
   }
 

@@ -3,15 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:frameflow/core/widgets/custom_scaffold.dart';
 
-import '../../../../core/models/notification_model.dart';
-import '../../../../core/services/notification_service.dart';
 import '../../../../core/utils/app_colors.dart';
 import '../../../goal/presentation/screens/goal_details_screen.dart';
 import '../../../goal/presentation/screens/goal_list_screen.dart';
+import '../../../task/domain/entities/due_date_category.dart';
 import '../../../task/domain/entities/task_entity.dart';
 import '../../../task/presentation/cubit/task_cubit.dart';
 import '../../../task/presentation/screens/all_tasks_screen.dart';
 import '../cubit/home_cubit.dart';
+import '../../domain/entities/home_dashboard_entity.dart';
 import '../widgets/featured_task_card.dart';
 import '../widgets/home_header.dart';
 import '../widgets/home_section_header.dart';
@@ -29,10 +29,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTabIndex = 0;
 
   static const List<String> _tabs = [
-    'In Progress',
-    'Weekly Task',
-    'Daily Task',
-    'Team',
+    'Today',
+    'Upcoming',
+    'Overdue',
+    'Completed',
+    'No Due Date',
   ];
 
   @override
@@ -42,47 +43,34 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<TaskEntity> _getFilteredTasks(List<TaskEntity> allTasks) {
-    final now = DateTime.now();
     switch (_selectedTabIndex) {
       case 0:
-        return allTasks.where((t) => !t.isCompleted).toList();
+        return allTasks.where((t) => t.dueDateCategory == DueDateCategory.today).toList();
       case 1:
-        return allTasks.where((t) {
-          if (t.dueDate == null) return true;
-          return _isSameWeek(t.dueDate!, now);
-        }).toList();
+        return allTasks.where((t) => t.dueDateCategory == DueDateCategory.upcoming).toList();
       case 2:
-        return allTasks.where((t) {
-          if (t.dueDate == null) return !t.isCompleted;
-          return _isSameDay(t.dueDate!, now);
-        }).toList();
+        return allTasks.where((t) => t.dueDateCategory == DueDateCategory.overdue).toList();
       case 3:
-        return const [];
+        return allTasks.where((t) => t.dueDateCategory == DueDateCategory.completed).toList();
+      case 4:
+        return allTasks.where((t) => t.dueDateCategory == DueDateCategory.noDueDate).toList();
       default:
         return allTasks;
     }
   }
 
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
-
-  bool _isSameWeek(DateTime a, DateTime b) {
-    final start = b.subtract(Duration(days: b.weekday - 1));
-    final startDate = DateTime(start.year, start.month, start.day);
-    final endDate = startDate.add(const Duration(days: 7));
-    final checkDate = DateTime(a.year, a.month, a.day);
-    return !checkDate.isBefore(startDate) && checkDate.isBefore(endDate);
-  }
-
   String _getEmptyStateMessage() {
     switch (_selectedTabIndex) {
       case 0:
-        return 'No tasks in progress';
+        return 'No tasks scheduled for today 🎉';
       case 1:
-        return 'No weekly tasks yet';
+        return 'No upcoming tasks';
       case 2:
-        return 'No tasks for today';
+        return 'No overdue tasks 🎉';
+      case 3:
+        return 'No completed tasks yet';
+      case 4:
+        return 'No unscheduled tasks';
       default:
         return 'No tasks found';
     }
@@ -131,20 +119,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return CustomScaffold(
           topSafeArea: true,
           backgroundColor: const Color(0xFFF4F6FB),
-          /*floatingActionButton: FloatingActionButton(
-            heroTag: 'home_fab',
-            backgroundColor: AppColors.green,
-            onPressed: () async {
-              await NotificationService.instance.show(
-                NotificationModel(
-                  id: 1,
-                  title: 'Hello Bro 👋',
-                  body: 'Notification trigger test',
-                ),
-              );
-            },
-            child: const Icon(Icons.add, color: Colors.white),
-          ),*/
           body: RefreshIndicator(
             onRefresh: () => context.read<HomeCubit>().loadDashboard(),
             child: ListView(
@@ -159,7 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: 16.h),
 
+                // 2. Task Statistics Overview
+                _TaskStatsOverview(dashboard: dashboard),
+                SizedBox(height: 16.h),
 
+                // 3. Goals Section
                 HomeSectionHeader(
                   title: 'Goals',
                   onViewAll: () => Navigator.push(
@@ -170,7 +148,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 SizedBox(height: 12.h),
-
 
                 if (dashboard.currentGoal != null)
                   FeaturedGoalCard(
@@ -219,9 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(height: 12.h),
 
                 // 6. Selected Tab Task Content
-                if (_selectedTabIndex == 3)
-                  const _TeamGuestCard()
-                else if (filteredTasks.isEmpty)
+                if (filteredTasks.isEmpty)
                   _EmptyStateWidget(message: _getEmptyStateMessage())
                 else
                   ...filteredTasks.map(
@@ -235,6 +210,139 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _TaskStatsOverview extends StatelessWidget {
+  final HomeDashboardEntity dashboard;
+
+  const _TaskStatsOverview({required this.dashboard});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20.w),
+      child: Container(
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Overview',
+              style: TextStyle(
+                fontSize: 14.sp,
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1A1D2E),
+              ),
+            ),
+            SizedBox(height: 12.h),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    title: 'Today',
+                    count: dashboard.todayCount,
+                    color: AppColors.green,
+                    icon: Icons.today_rounded,
+                  ),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: _StatCard(
+                    title: 'Upcoming',
+                    count: dashboard.upcomingCount,
+                    color: const Color(0xFF5B6BE8),
+                    icon: Icons.upcoming_rounded,
+                  ),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: _StatCard(
+                    title: 'Overdue',
+                    count: dashboard.overdueCount,
+                    color: const Color(0xFFE53935),
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: _StatCard(
+                    title: 'Done',
+                    count: dashboard.completedCount,
+                    color: const Color(0xFF43A047),
+                    icon: Icons.task_alt_rounded,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String title;
+  final int count;
+  final Color color;
+  final IconData icon;
+
+  const _StatCard({
+    required this.title,
+    required this.count,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 8.w),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 18.sp),
+          SizedBox(height: 4.h),
+          Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 16.sp,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+          SizedBox(height: 2.h),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.sp,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF7A8099),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -258,7 +366,7 @@ class _HomeTabBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: 20.w),
         itemCount: tabs.length,
-        separatorBuilder: (_, __) => SizedBox(width: 24.w),
+        separatorBuilder: (_, __) => SizedBox(width: 20.w),
         itemBuilder: (context, i) {
           final selected = i == selectedIndex;
           return GestureDetector(
@@ -284,7 +392,7 @@ class _HomeTabBar extends StatelessWidget {
                   duration: const Duration(milliseconds: 200),
                   height: 2.5.h,
                   width: selected
-                      ? (tabs[i].length * 7.5).w.clamp(40.w, 120.w)
+                      ? (tabs[i].length * 7.5).w.clamp(35.w, 100.w)
                       : 0,
                   decoration: BoxDecoration(
                     color: AppColors.green,
@@ -300,7 +408,6 @@ class _HomeTabBar extends StatelessWidget {
   }
 }
 
-/// Shown when no current goal exists — prompts user to add a goal.
 class _NoGoalCard extends StatelessWidget {
   final VoidCallback? onTap;
   const _NoGoalCard({this.onTap});
@@ -377,7 +484,6 @@ class _NoGoalCard extends StatelessWidget {
   }
 }
 
-/// Lightweight contextual empty state widget.
 class _EmptyStateWidget extends StatelessWidget {
   final String message;
 
@@ -396,54 +502,6 @@ class _EmptyStateWidget extends StatelessWidget {
             color: const Color(0xFF9FA5C0),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TeamGuestCard extends StatelessWidget {
-  const _TeamGuestCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 20.w),
-      padding: EdgeInsets.all(20.r),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.groups_rounded, size: 40.r, color: AppColors.green),
-          SizedBox(height: 10.h),
-          Text(
-            'Team Workspace',
-            style: TextStyle(
-              fontSize: 16.sp,
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1A1D2E),
-            ),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            'Team collaboration tasks require an active team account.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.sp,
-              fontFamily: 'Poppins',
-              color: const Color(0xFF9FA5C0),
-            ),
-          ),
-        ],
       ),
     );
   }
