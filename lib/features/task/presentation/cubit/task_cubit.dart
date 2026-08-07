@@ -75,6 +75,7 @@ class TaskCubit extends Cubit<TaskState> {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
     try {
@@ -84,6 +85,7 @@ class TaskCubit extends Cubit<TaskState> {
         goalId: goalId,
         priorityId: priorityId,
         dueDate: dueDate,
+        recurrenceType: recurrenceType,
       );
       if (createdTask.dueDate != null &&
           createdTask.dueDate!.isAfter(DateTime.now()) &&
@@ -102,6 +104,7 @@ class TaskCubit extends Cubit<TaskState> {
     String? description,
     int? goalId,
     Object? dueDate,
+    String? recurrenceType,
     int? refreshGoalId,
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
@@ -112,6 +115,7 @@ class TaskCubit extends Cubit<TaskState> {
         description: description,
         goalId: goalId,
         dueDate: dueDate,
+        recurrenceType: recurrenceType,
       );
       final notificationId = updatedTask.notificationId ?? updatedTask.id;
       await _notificationService.cancelNotification(notificationId);
@@ -150,11 +154,15 @@ class TaskCubit extends Cubit<TaskState> {
     try {
       final updated = await _toggleTaskCompletionUseCase(id);
       final notificationId = updated.notificationId ?? updated.id;
-      if (updated.isCompleted) {
-        await _notificationService.cancelNotification(notificationId);
-      } else if (updated.dueDate != null && updated.dueDate!.isAfter(DateTime.now())) {
+
+      // Always cancel previous notification
+      await _notificationService.cancelNotification(notificationId);
+
+      // If task is not completed (e.g. reset for next occurrence date) AND has a future due date, schedule new notification
+      if (!updated.isCompleted && updated.dueDate != null && updated.dueDate!.isAfter(DateTime.now())) {
         await _notificationService.scheduleTaskNotification(updated);
       }
+
       emit(
         state.copyWith(
           tasks: _replaceTask(state.tasks, updated),

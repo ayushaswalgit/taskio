@@ -13,6 +13,7 @@ import '../../../master/presentation/cubit/master_cubit.dart';
 import '../../../master/presentation/cubit/master_state.dart';
 import '../../domain/entities/due_date_category.dart';
 import '../../domain/entities/task_entity.dart';
+import '../../domain/utils/recurrence_helper.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
 import 'task_details_screen.dart';
@@ -320,6 +321,7 @@ class _AllTaskCard extends StatelessWidget {
     final isOverdue = task.isOverdue;
     final isToday = task.isToday;
     final isDone = task.isCompleted;
+    final recurrenceLabel = RecurrenceHelper.formatLabel(task.recurrenceType);
 
     Color borderColor = Colors.transparent;
     if (isOverdue) {
@@ -424,6 +426,13 @@ class _AllTaskCard extends StatelessWidget {
                             backgroundColor: isOverdue
                                 ? const Color(0xFFFFEBEE)
                                 : AppColors.greenSoft,
+                          ),
+                        if (recurrenceLabel != null)
+                          _InfoChip(
+                            label: 'Repeat',
+                            value: recurrenceLabel,
+                            color: const Color(0xFF5B6BE8),
+                            backgroundColor: const Color(0xFFEEF0FD),
                           ),
                         _InfoChip(label: 'Priority', value: priorityLabel),
                         _InfoChip(label: 'Status', value: statusLabel),

@@ -185,6 +185,7 @@ class SyncService {
           priorityId: task.priorityId ?? 2,
           clientUuid: task.clientUuid,
           dueDate: task.dueDate,
+          recurrenceType: task.recurrenceType,
         );
 
         final serverId = response['id'] as int?;
@@ -293,6 +294,7 @@ class SyncService {
           goalId: serverGoalId,
           priorityId: task.priorityId,
           dueDate: task.dueDate,
+          recurrenceType: task.recurrenceType,
         );
 
         if (kDebugMode) {
@@ -543,6 +545,8 @@ class SyncService {
         final DateTime? dueDate = remoteTask['dueDate'] != null
             ? DateTime.tryParse(remoteTask['dueDate'].toString())
             : null;
+        final String recurrenceType =
+            (remoteTask['recurrenceType'] ?? remoteTask['recurrence_type'] ?? 'none').toString();
 
         // Map remote goalId to local Goal Hive model ID
         int? localGoalId;
@@ -587,6 +591,7 @@ class SyncService {
               priorityId: priorityId,
               statusId: statusId,
               dueDate: dueDate,
+              recurrenceType: recurrenceType,
               serverId: serverId,
               clientUuid: (clientUuid != null && clientUuid.isNotEmpty)
                   ? clientUuid
@@ -615,6 +620,7 @@ class SyncService {
             priorityId: priorityId,
             statusId: statusId,
             dueDate: dueDate,
+            recurrenceType: recurrenceType,
             serverId: serverId,
             clientUuid: clientUuid,
             syncStatus: 'synced',

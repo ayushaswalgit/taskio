@@ -19,6 +19,7 @@ class TaskRepositoryImpl implements TaskRepository {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   }) async {
     try {
       final raw = await _remoteDataSource.createTask(
@@ -78,6 +79,7 @@ class TaskRepositoryImpl implements TaskRepository {
     String? description,
     int? goalId,
     Object? dueDate,
+    String? recurrenceType,
   }) async {
     try {
       final raw = await _remoteDataSource.updateTask(

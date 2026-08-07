@@ -1,6 +1,7 @@
 import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/utils/recurrence_helper.dart';
 import '../models/task_hive_model.dart';
 import 'package:frameflow/features/sync/enums/sync_action.dart';
 
@@ -30,6 +31,12 @@ class TaskLocalDataSource {
         if (model.notificationId == null) {
           updated = updated.copyWith(
             notificationId: model.id,
+          );
+          needsUpdate = true;
+        }
+        if (model.recurrenceType.isEmpty) {
+          updated = updated.copyWith(
+            recurrenceType: 'none',
           );
           needsUpdate = true;
         }
@@ -90,6 +97,7 @@ class TaskLocalDataSource {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   }) async {
     final newId = _generateId();
     final model = TaskHiveModel(
@@ -101,6 +109,7 @@ class TaskLocalDataSource {
       priorityId: priorityId,
       statusId: 1,
       dueDate: dueDate,
+      recurrenceType: recurrenceType ?? 'none',
       clientUuid: const Uuid().v4(),
       syncStatus: 'pending',
       isDeleted: false,
@@ -116,6 +125,7 @@ class TaskLocalDataSource {
     String? description,
     int? goalId,
     Object? dueDate = _undefined,
+    String? recurrenceType,
   }) async {
     final existing = getTaskById(id);
     if (existing == null) {
@@ -131,6 +141,7 @@ class TaskLocalDataSource {
       description: description ?? existing.description,
       goalId: goalId ?? existing.goalId,
       dueDate: dueDate == _undefined ? existing.dueDate : dueDate as DateTime?,
+      recurrenceType: recurrenceType ?? existing.recurrenceType,
       syncAction: nextAction,
       syncStatus: 'pending',
     );
@@ -166,6 +177,36 @@ class TaskLocalDataSource {
     if (existing == null) {
       throw Exception('Task with id $id not found');
     }
+
+    final isRecurring = existing.recurrenceType != 'none' && existing.recurrenceType.isNotEmpty;
+
+    // Recurring task completion rule:
+    // 1. Calculate next due date
+    // 2. Update the SAME task record
+    // 3. Reset isCompleted = false
+    // 4. Keep same id, serverId, clientUuid, notificationId
+    if (!existing.isCompleted && isRecurring) {
+      final baseDate = existing.dueDate ?? DateTime.now();
+      final nextDueDate = RecurrenceHelper.calculateNextDueDate(baseDate, existing.recurrenceType);
+
+      final nextAction =
+          (existing.serverId == null || existing.syncAction == SyncAction.create)
+              ? SyncAction.create
+              : SyncAction.update;
+
+      final updated = existing.copyWith(
+        dueDate: nextDueDate,
+        isCompleted: false,
+        statusId: 1,
+        syncAction: nextAction,
+        syncStatus: 'pending',
+      );
+
+      await _box.put(id, updated);
+      return updated;
+    }
+
+    // Normal completion toggle
     final newIsCompleted = !existing.isCompleted;
     final nextAction =
         (existing.serverId == null || existing.syncAction == SyncAction.create)
@@ -188,4 +229,3 @@ class TaskLocalDataSource {
     return maxId + 1;
   }
 }
-

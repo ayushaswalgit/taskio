@@ -7,6 +7,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/entities/due_date_category.dart';
 import '../../domain/entities/task_entity.dart';
+import '../../domain/utils/recurrence_helper.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
 import 'task_details_screen.dart';
@@ -163,6 +164,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final titleController = TextEditingController(text: task?.title ?? '');
     final descriptionController = TextEditingController(text: task?.description ?? '');
     DateTime? dueDate = task?.dueDate;
+    String recurrenceType = task?.recurrenceType ?? 'none';
     final isEdit = task != null;
 
     final cubit = context.read<TaskCubit>();
@@ -231,6 +233,30 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         });
                       },
                     ),
+                    SizedBox(height: 12.h),
+                    DropdownButtonFormField<String>(
+                      initialValue: recurrenceType,
+                      decoration: InputDecoration(
+                        labelText: 'Recurrence',
+                        prefixIcon: const Icon(Icons.repeat_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8.r),
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'none', child: Text('No Recurrence')),
+                        DropdownMenuItem(value: 'daily', child: Text('🔁 Daily')),
+                        DropdownMenuItem(value: 'weekly', child: Text('🔁 Weekly')),
+                        DropdownMenuItem(value: 'monthly', child: Text('🔁 Monthly')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() {
+                            recurrenceType = val;
+                          });
+                        }
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -264,6 +290,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         title: title,
         description: descriptionValue,
         dueDate: dueDate,
+        recurrenceType: recurrenceType,
       );
     } else {
       await cubit.createTask(
@@ -271,6 +298,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         description: descriptionValue,
         priorityId: 2,
         dueDate: dueDate,
+        recurrenceType: recurrenceType,
       );
     }
   }
@@ -350,6 +378,7 @@ class _TaskTile extends StatelessWidget {
     final isOverdue = task.isOverdue;
     final isToday = task.isToday;
     final isDone = task.isCompleted;
+    final recurrenceLabel = RecurrenceHelper.formatLabel(task.recurrenceType);
 
     Color borderColor = Colors.transparent;
     if (isOverdue) {
@@ -424,31 +453,53 @@ class _TaskTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (task.description.isNotEmpty) Text(task.description),
-            if (task.dueDate != null) ...[
-              SizedBox(height: 4.h),
-              Row(
-                children: [
-                  Icon(
-                    Icons.access_time,
-                    size: 14.r,
-                    color: isOverdue
-                        ? const Color(0xFFD32F2F)
-                        : (isToday ? AppColors.green : Colors.grey),
+            Row(
+              children: [
+                if (task.dueDate != null) ...[
+                  SizedBox(height: 4.h),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.access_time,
+                        size: 14.r,
+                        color: isOverdue
+                            ? const Color(0xFFD32F2F)
+                            : (isToday ? AppColors.green : Colors.grey),
+                      ),
+                      SizedBox(width: 4.w),
+                      Text(
+                        DateFormatter.formatShort(task.dueDate),
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
+                          color: isOverdue
+                              ? const Color(0xFFD32F2F)
+                              : (isToday ? AppColors.green : Colors.grey[700]),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 4.w),
-                  Text(
-                    DateFormatter.formatShort(task.dueDate),
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
-                      color: isOverdue
-                          ? const Color(0xFFD32F2F)
-                          : (isToday ? AppColors.green : Colors.grey[700]),
+                ],
+                if (recurrenceLabel != null) ...[
+                  if (task.dueDate != null) SizedBox(width: 8.w),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 1.h),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF5B6BE8).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4.r),
+                    ),
+                    child: Text(
+                      recurrenceLabel,
+                      style: TextStyle(
+                        fontSize: 10.sp,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF5B6BE8),
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ],
         ),
         trailing: Row(

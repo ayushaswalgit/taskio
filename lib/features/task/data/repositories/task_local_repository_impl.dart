@@ -15,6 +15,7 @@ class TaskLocalRepositoryImpl implements TaskRepository {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   }) async {
     final model = await _localDataSource.createTask(
       title: title,
@@ -22,6 +23,7 @@ class TaskLocalRepositoryImpl implements TaskRepository {
       goalId: goalId,
       priorityId: priorityId,
       dueDate: dueDate,
+      recurrenceType: recurrenceType,
     );
     return model.toEntity();
   }
@@ -54,6 +56,7 @@ class TaskLocalRepositoryImpl implements TaskRepository {
     String? description,
     int? goalId,
     Object? dueDate,
+    String? recurrenceType,
   }) async {
     final model = await _localDataSource.updateTask(
       id,
@@ -61,6 +64,7 @@ class TaskLocalRepositoryImpl implements TaskRepository {
       description: description,
       goalId: goalId,
       dueDate: dueDate,
+      recurrenceType: recurrenceType,
     );
     return model.toEntity();
   }

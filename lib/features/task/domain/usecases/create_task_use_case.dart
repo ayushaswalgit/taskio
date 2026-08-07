@@ -12,6 +12,7 @@ class CreateTaskUseCase {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   }) {
     return _repository.createTask(
       title: title,
@@ -19,6 +20,7 @@ class CreateTaskUseCase {
       goalId: goalId,
       priorityId: priorityId,
       dueDate: dueDate,
+      recurrenceType: recurrenceType,
     );
   }
 }

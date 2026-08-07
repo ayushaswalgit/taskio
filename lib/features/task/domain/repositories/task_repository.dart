@@ -7,6 +7,7 @@ abstract class TaskRepository {
     int? goalId,
     required int priorityId,
     DateTime? dueDate,
+    String? recurrenceType,
   });
 
   Future<List<TaskEntity>> getTasks();
@@ -21,6 +22,7 @@ abstract class TaskRepository {
     String? description,
     int? goalId,
     Object? dueDate,
+    String? recurrenceType,
   });
 
   Future<void> deleteTask(int id);

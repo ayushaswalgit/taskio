@@ -12,6 +12,7 @@ class UpdateTaskUseCase {
     String? description,
     int? goalId,
     Object? dueDate,
+    String? recurrenceType,
   }) {
     return _repository.updateTask(
       id,
@@ -19,6 +20,7 @@ class UpdateTaskUseCase {
       description: description,
       goalId: goalId,
       dueDate: dueDate,
+      recurrenceType: recurrenceType,
     );
   }
 }

@@ -14,6 +14,7 @@ class TaskEntity extends Equatable {
     this.goalName,
     this.dueDate,
     this.notificationId,
+    this.recurrenceType = 'none',
   });
 
   final int id;
@@ -28,6 +29,41 @@ class TaskEntity extends Equatable {
   final String? goalName;
   final DateTime? dueDate;
   final int? notificationId;
+  final String recurrenceType;
+
+  bool get isRecurring => recurrenceType != 'none' && recurrenceType.isNotEmpty;
+
+  TaskEntity copyWith({
+    int? id,
+    String? title,
+    String? description,
+    int? goalId,
+    bool? isCompleted,
+    int? priorityId,
+    int? statusId,
+    String? priorityName,
+    String? statusName,
+    String? goalName,
+    DateTime? dueDate,
+    int? notificationId,
+    String? recurrenceType,
+  }) {
+    return TaskEntity(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      goalId: goalId ?? this.goalId,
+      isCompleted: isCompleted ?? this.isCompleted,
+      priorityId: priorityId ?? this.priorityId,
+      statusId: statusId ?? this.statusId,
+      priorityName: priorityName ?? this.priorityName,
+      statusName: statusName ?? this.statusName,
+      goalName: goalName ?? this.goalName,
+      dueDate: dueDate ?? this.dueDate,
+      notificationId: notificationId ?? this.notificationId,
+      recurrenceType: recurrenceType ?? this.recurrenceType,
+    );
+  }
 
   @override
   List<Object?> get props => [
@@ -43,5 +79,6 @@ class TaskEntity extends Equatable {
         goalName,
         dueDate,
         notificationId,
+        recurrenceType,
       ];
 }

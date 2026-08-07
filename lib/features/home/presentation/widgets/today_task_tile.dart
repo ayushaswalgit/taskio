@@ -5,8 +5,9 @@ import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../task/domain/entities/due_date_category.dart';
 import '../../../task/domain/entities/task_entity.dart';
+import '../../../task/domain/utils/recurrence_helper.dart';
 
-/// Clean, responsive task card with smart due date indicators.
+/// Clean, responsive task card with smart due date indicators and recurrence badges.
 class TodayTaskTile extends StatelessWidget {
   final TaskEntity task;
   final VoidCallback? onTap;
@@ -24,6 +25,7 @@ class TodayTaskTile extends StatelessWidget {
     final isDone = task.isCompleted;
     final isOverdue = task.isOverdue;
     final isToday = task.isToday;
+    final recurrenceLabel = RecurrenceHelper.formatLabel(task.recurrenceType);
 
     Color borderColor = const Color(0xFFEEF0F6);
     if (isOverdue) {
@@ -139,20 +141,43 @@ class TodayTaskTile extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (task.dueDate != null) ...[
-                        SizedBox(height: 4.h),
-                        Text(
-                          'Due: ${DateFormatter.formatShort(task.dueDate)}',
-                          style: TextStyle(
-                            fontSize: 10.sp,
-                            fontFamily: 'Poppins',
-                            fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
-                            color: isOverdue
-                                ? const Color(0xFFD32F2F)
-                                : (isToday ? AppColors.green : const Color(0xFF9FA5C0)),
-                          ),
-                        ),
-                      ],
+                      Row(
+                        children: [
+                          if (task.dueDate != null) ...[
+                            SizedBox(height: 4.h),
+                            Text(
+                              'Due: ${DateFormatter.formatShort(task.dueDate)}',
+                              style: TextStyle(
+                                fontSize: 10.sp,
+                                fontFamily: 'Poppins',
+                                fontWeight: isOverdue ? FontWeight.w600 : FontWeight.w400,
+                                color: isOverdue
+                                    ? const Color(0xFFD32F2F)
+                                    : (isToday ? AppColors.green : const Color(0xFF9FA5C0)),
+                              ),
+                            ),
+                          ],
+                          if (recurrenceLabel != null) ...[
+                            if (task.dueDate != null) SizedBox(width: 8.w),
+                            Container(
+                              padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 1.h),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF5B6BE8).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4.r),
+                              ),
+                              child: Text(
+                                recurrenceLabel,
+                                style: TextStyle(
+                                  fontSize: 9.sp,
+                                  fontFamily: 'Poppins',
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF5B6BE8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
                 ),

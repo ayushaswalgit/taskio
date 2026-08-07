@@ -62,6 +62,9 @@ class TaskHiveModel extends HiveObject {
   @HiveField(17)
   final int? notificationId;
 
+  @HiveField(18)
+  final String recurrenceType;
+
   bool get isSynced =>
       serverId != null && syncStatus == 'synced' && syncAction == SyncAction.none && !isDeleted;
 
@@ -84,7 +87,11 @@ class TaskHiveModel extends HiveObject {
     this.deletedAt,
     SyncAction? syncAction,
     int? notificationId,
+    String? recurrenceType,
   })  : notificationId = notificationId ?? id,
+        recurrenceType = (recurrenceType == null || recurrenceType.isEmpty)
+            ? 'none'
+            : recurrenceType,
         clientUuid = (clientUuid == null || clientUuid.isEmpty)
             ? const Uuid().v4()
             : clientUuid,
@@ -107,6 +114,7 @@ class TaskHiveModel extends HiveObject {
     DateTime? deletedAt,
     SyncAction? syncAction,
     int? notificationId,
+    String? recurrenceType,
   }) {
     return TaskHiveModel(
       id: entity.id,
@@ -127,6 +135,7 @@ class TaskHiveModel extends HiveObject {
       deletedAt: deletedAt,
       syncAction: syncAction,
       notificationId: notificationId ?? entity.notificationId ?? entity.id,
+      recurrenceType: recurrenceType ?? entity.recurrenceType,
     );
   }
 
@@ -144,6 +153,7 @@ class TaskHiveModel extends HiveObject {
       goalName: goalName,
       dueDate: dueDate,
       notificationId: notificationId ?? id,
+      recurrenceType: recurrenceType,
     );
   }
 
@@ -166,6 +176,7 @@ class TaskHiveModel extends HiveObject {
     DateTime? deletedAt,
     SyncAction? syncAction,
     int? notificationId,
+    String? recurrenceType,
   }) {
     return TaskHiveModel(
       id: id ?? this.id,
@@ -186,10 +197,9 @@ class TaskHiveModel extends HiveObject {
       deletedAt: deletedAt ?? this.deletedAt,
       syncAction: syncAction ?? this.syncAction,
       notificationId: notificationId ?? this.notificationId,
+      recurrenceType: recurrenceType ?? this.recurrenceType,
     );
   }
 }
 
 const _undefined = Object();
-
-
