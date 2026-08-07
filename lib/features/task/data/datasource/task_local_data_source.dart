@@ -16,14 +16,25 @@ class TaskLocalDataSource {
     for (final key in _box.keys) {
       final model = _box.get(key);
       if (model != null) {
+        bool needsUpdate = false;
+        var updated = model;
         if (model.clientUuid.isEmpty || model.syncStatus.isEmpty) {
-          final normalized = model.copyWith(
+          updated = updated.copyWith(
             clientUuid:
                 model.clientUuid.isEmpty ? const Uuid().v4() : model.clientUuid,
             syncStatus:
                 model.syncStatus.isEmpty ? 'pending' : model.syncStatus,
           );
-          _box.put(key, normalized);
+          needsUpdate = true;
+        }
+        if (model.notificationId == null) {
+          updated = updated.copyWith(
+            notificationId: model.id,
+          );
+          needsUpdate = true;
+        }
+        if (needsUpdate) {
+          _box.put(key, updated);
         }
       }
     }

@@ -20,8 +20,12 @@ void main() async {
   await Hive.openBox<UserModel>('userBox');
   await Hive.openBox<ReminderModel>('reminders');
   await Hive.openBox<GoalHiveModel>('goals');
-  await Hive.openBox<TaskHiveModel>('tasks');
-  await NotificationService.instance.initialize();
+  final taskBox = await Hive.openBox<TaskHiveModel>('tasks');
+
+  // Initialize NotificationService and reschedule all valid local task notifications on startup
+  final notificationService = NotificationService.instance;
+  await notificationService.initialize();
+  await notificationService.rescheduleAllTasksFromHive(taskBox);
 
   runApp(const FrameFlowApp());
 }

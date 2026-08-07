@@ -34,13 +34,14 @@ class TaskHiveModelAdapter extends TypeAdapter<TaskHiveModel> {
       isDeleted: fields[14] as bool,
       deletedAt: fields[15] as DateTime?,
       syncAction: fields[16] as SyncAction?,
+      notificationId: fields[17] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TaskHiveModel obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -74,7 +75,9 @@ class TaskHiveModelAdapter extends TypeAdapter<TaskHiveModel> {
       ..writeByte(15)
       ..write(obj.deletedAt)
       ..writeByte(16)
-      ..write(obj.syncAction);
+      ..write(obj.syncAction)
+      ..writeByte(17)
+      ..write(obj.notificationId);
   }
 
   @override

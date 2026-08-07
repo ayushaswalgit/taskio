@@ -59,6 +59,9 @@ class TaskHiveModel extends HiveObject {
   @HiveField(16)
   final SyncAction syncAction;
 
+  @HiveField(17)
+  final int? notificationId;
+
   bool get isSynced =>
       serverId != null && syncStatus == 'synced' && syncAction == SyncAction.none && !isDeleted;
 
@@ -80,7 +83,9 @@ class TaskHiveModel extends HiveObject {
     this.isDeleted = false,
     this.deletedAt,
     SyncAction? syncAction,
-  })  : clientUuid = (clientUuid == null || clientUuid.isEmpty)
+    int? notificationId,
+  })  : notificationId = notificationId ?? id,
+        clientUuid = (clientUuid == null || clientUuid.isEmpty)
             ? const Uuid().v4()
             : clientUuid,
         syncStatus = (syncStatus == null || syncStatus.isEmpty)
@@ -101,6 +106,7 @@ class TaskHiveModel extends HiveObject {
     bool isDeleted = false,
     DateTime? deletedAt,
     SyncAction? syncAction,
+    int? notificationId,
   }) {
     return TaskHiveModel(
       id: entity.id,
@@ -120,6 +126,7 @@ class TaskHiveModel extends HiveObject {
       isDeleted: isDeleted,
       deletedAt: deletedAt,
       syncAction: syncAction,
+      notificationId: notificationId ?? entity.notificationId ?? entity.id,
     );
   }
 
@@ -136,6 +143,7 @@ class TaskHiveModel extends HiveObject {
       statusName: statusName,
       goalName: goalName,
       dueDate: dueDate,
+      notificationId: notificationId ?? id,
     );
   }
 
@@ -157,6 +165,7 @@ class TaskHiveModel extends HiveObject {
     bool? isDeleted,
     DateTime? deletedAt,
     SyncAction? syncAction,
+    int? notificationId,
   }) {
     return TaskHiveModel(
       id: id ?? this.id,
@@ -176,6 +185,7 @@ class TaskHiveModel extends HiveObject {
       isDeleted: isDeleted ?? this.isDeleted,
       deletedAt: deletedAt ?? this.deletedAt,
       syncAction: syncAction ?? this.syncAction,
+      notificationId: notificationId ?? this.notificationId,
     );
   }
 }

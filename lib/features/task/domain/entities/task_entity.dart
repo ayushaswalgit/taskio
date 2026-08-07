@@ -13,6 +13,7 @@ class TaskEntity extends Equatable {
     this.statusName,
     this.goalName,
     this.dueDate,
+    this.notificationId,
   });
 
   final int id;
@@ -26,6 +27,7 @@ class TaskEntity extends Equatable {
   final String? statusName;
   final String? goalName;
   final DateTime? dueDate;
+  final int? notificationId;
 
   @override
   List<Object?> get props => [
@@ -40,5 +42,6 @@ class TaskEntity extends Equatable {
         statusName,
         goalName,
         dueDate,
+        notificationId,
       ];
 }

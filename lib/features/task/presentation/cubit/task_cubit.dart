@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/services/notification_service.dart';
 import '../../domain/entities/task_entity.dart';
 import '../../domain/usecases/create_task_use_case.dart';
 import '../../domain/usecases/delete_task_use_case.dart';
@@ -17,12 +18,14 @@ class TaskCubit extends Cubit<TaskState> {
     required DeleteTaskUseCase deleteTaskUseCase,
     required ToggleTaskCompletionUseCase toggleTaskCompletionUseCase,
     required GetTasksByGoalUseCase getTasksByGoalUseCase,
+    NotificationService? notificationService,
   })  : _getTasksUseCase = getTasksUseCase,
         _createTaskUseCase = createTaskUseCase,
         _updateTaskUseCase = updateTaskUseCase,
         _deleteTaskUseCase = deleteTaskUseCase,
         _toggleTaskCompletionUseCase = toggleTaskCompletionUseCase,
         _getTasksByGoalUseCase = getTasksByGoalUseCase,
+        _notificationService = notificationService ?? NotificationService.instance,
         super(const TaskState());
 
   final GetTasksUseCase _getTasksUseCase;
@@ -31,6 +34,7 @@ class TaskCubit extends Cubit<TaskState> {
   final DeleteTaskUseCase _deleteTaskUseCase;
   final ToggleTaskCompletionUseCase _toggleTaskCompletionUseCase;
   final GetTasksByGoalUseCase _getTasksByGoalUseCase;
+  final NotificationService _notificationService;
 
   Future<void> loadTasks() async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: '', clearActiveGoalId: true));
@@ -74,13 +78,18 @@ class TaskCubit extends Cubit<TaskState> {
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
     try {
-      await _createTaskUseCase(
+      final createdTask = await _createTaskUseCase(
         title: title,
         description: description,
         goalId: goalId,
         priorityId: priorityId,
         dueDate: dueDate,
       );
+      if (createdTask.dueDate != null &&
+          createdTask.dueDate!.isAfter(DateTime.now()) &&
+          !createdTask.isCompleted) {
+        await _notificationService.scheduleTaskNotification(createdTask);
+      }
       await _refreshTasks(goalId: goalId ?? state.activeGoalId);
     } catch (e) {
       emit(state.copyWith(status: TaskStatus.error, errorMessage: e.toString()));
@@ -97,13 +106,20 @@ class TaskCubit extends Cubit<TaskState> {
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
     try {
-      await _updateTaskUseCase(
+      final updatedTask = await _updateTaskUseCase(
         id,
         title: title,
         description: description,
         goalId: goalId,
         dueDate: dueDate,
       );
+      final notificationId = updatedTask.notificationId ?? updatedTask.id;
+      await _notificationService.cancelNotification(notificationId);
+      if (updatedTask.dueDate != null &&
+          updatedTask.dueDate!.isAfter(DateTime.now()) &&
+          !updatedTask.isCompleted) {
+        await _notificationService.scheduleTaskNotification(updatedTask);
+      }
       await _refreshTasks(goalId: refreshGoalId ?? state.activeGoalId);
     } catch (e) {
       emit(state.copyWith(status: TaskStatus.error, errorMessage: e.toString()));
@@ -116,6 +132,13 @@ class TaskCubit extends Cubit<TaskState> {
   }) async {
     emit(state.copyWith(status: TaskStatus.loading, errorMessage: ''));
     try {
+      final existingTask = state.tasks.cast<TaskEntity?>().firstWhere(
+            (t) => t?.id == id,
+            orElse: () => null,
+          );
+      final notificationId = existingTask?.notificationId ?? id;
+      await _notificationService.cancelNotification(notificationId);
+
       await _deleteTaskUseCase(id);
       await _refreshTasks(goalId: refreshGoalId ?? state.activeGoalId);
     } catch (e) {
@@ -126,6 +149,12 @@ class TaskCubit extends Cubit<TaskState> {
   Future<void> toggleTaskCompletion(int id) async {
     try {
       final updated = await _toggleTaskCompletionUseCase(id);
+      final notificationId = updated.notificationId ?? updated.id;
+      if (updated.isCompleted) {
+        await _notificationService.cancelNotification(notificationId);
+      } else if (updated.dueDate != null && updated.dueDate!.isAfter(DateTime.now())) {
+        await _notificationService.scheduleTaskNotification(updated);
+      }
       emit(
         state.copyWith(
           tasks: _replaceTask(state.tasks, updated),
@@ -152,4 +181,3 @@ class TaskCubit extends Cubit<TaskState> {
         .toList(growable: false);
   }
 }
-

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:hive/hive.dart';
 
+import '../../../core/services/notification_service.dart';
 import '../../goal/data/datasource/goal_local_data_source.dart';
 import '../../goal/data/datasource/goal_remote_data_source.dart';
 import '../../task/data/datasource/task_local_data_source.dart';
@@ -64,6 +66,13 @@ class SyncService {
 
       // Step 8: Download and Merge Tasks from Server
       await downloadAndMergeTasks(serverGoalIdToLocalIdMap);
+
+      // Reschedule all valid local task notifications after synchronization
+      if (Hive.isBoxOpen('tasks')) {
+        await NotificationService.instance.rescheduleAllTasksFromHive(
+          Hive.box<TaskHiveModel>('tasks'),
+        );
+      }
 
       if (kDebugMode) {
         print('[SYNC] Full synchronization flow completed successfully.');
