@@ -35,31 +35,29 @@ class _CreateGoalBottomSheetState
   Widget build(BuildContext context) {
     return BlocConsumer<GoalCubit, GoalState>(
       listener: (context, state) {
-        if (state.status == GoalStatus.success) {
-          Navigator.pop(context);
-        }
-
-        if (state.status == GoalStatus.error) {
+        if (state.status == GoalStatus.error && state.errorMessage.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.errorMessage),
             ),
           );
+          return;
         }
 
-        if (state.status == GoalStatus.success &&
-            state.createdGoal != null) {
-
+        if (state.status == GoalStatus.success) {
+          final createdGoal = state.createdGoal;
           Navigator.pop(context);
 
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => GoalDetailsScreen(
-                goal: state.createdGoal!,
+          if (createdGoal != null) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GoalDetailsScreen(
+                  goal: createdGoal,
+                ),
               ),
-            ),
-          );
+            );
+          }
         }
       },
       builder: (context, state) {

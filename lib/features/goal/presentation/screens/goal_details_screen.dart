@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../home/presentation/cubit/home_cubit.dart';
 import '../../../task/domain/entities/task_entity.dart';
 import '../../../task/presentation/cubit/task_cubit.dart';
 import '../../../task/presentation/cubit/task_state.dart';
@@ -41,7 +42,14 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
   Widget build(BuildContext context) {
     final goalColor = GoalColorHelper.fromString(_goal.color);
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          context.read<TaskCubit>().loadTasks();
+          context.read<HomeCubit>().loadDashboard();
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xffF5F5F5),
       appBar: AppBar(
         leading: IconButton(
@@ -172,6 +180,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
           );
         },
       ),
+    ),
     );
   }
   Future<void> _confirmDeleteTask(
