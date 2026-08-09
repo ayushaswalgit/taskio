@@ -3,13 +3,18 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/utils/recurrence_helper.dart';
 import '../models/task_hive_model.dart';
+import 'subtask_local_data_source.dart';
 import 'package:frameflow/features/sync/enums/sync_action.dart';
 
 class TaskLocalDataSource {
   final Box<TaskHiveModel> _box;
+  final SubtaskLocalDataSource? _subtaskLocal;
 
-  TaskLocalDataSource({Box<TaskHiveModel>? box})
-      : _box = box ?? Hive.box<TaskHiveModel>('tasks') {
+  TaskLocalDataSource({
+    Box<TaskHiveModel>? box,
+    SubtaskLocalDataSource? subtaskLocal,
+  })  : _box = box ?? Hive.box<TaskHiveModel>('tasks'),
+        _subtaskLocal = subtaskLocal ?? SubtaskLocalDataSource() {
     _normalizeLegacyRecords();
   }
 
@@ -155,6 +160,8 @@ class TaskLocalDataSource {
     final existing = getTaskById(id);
     if (existing == null) return;
 
+    await _subtaskLocal?.deleteSubtasksForTask(id);
+
     if (existing.serverId == null || existing.syncAction == SyncAction.create) {
       await _box.delete(id);
     } else {
@@ -169,6 +176,7 @@ class TaskLocalDataSource {
   }
 
   Future<void> hardDeleteTask(int id) async {
+    await _subtaskLocal?.deleteSubtasksForTask(id);
     await _box.delete(id);
   }
 
@@ -185,6 +193,7 @@ class TaskLocalDataSource {
     // 2. Update the SAME task record
     // 3. Reset isCompleted = false
     // 4. Keep same id, serverId, clientUuid, notificationId
+    // 5. Reset subtasks isCompleted = false
     if (!existing.isCompleted && isRecurring) {
       final baseDate = existing.dueDate ?? DateTime.now();
       final nextDueDate = RecurrenceHelper.calculateNextDueDate(baseDate, existing.recurrenceType);
@@ -203,6 +212,7 @@ class TaskLocalDataSource {
       );
 
       await _box.put(id, updated);
+      await _subtaskLocal?.resetSubtasksForTask(id);
       return updated;
     }
 

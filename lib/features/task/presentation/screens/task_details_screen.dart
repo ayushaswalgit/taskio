@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/entities/task_entity.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
+import '../widgets/subtask_checklist_widget.dart';
 
 class TaskDetailsScreen extends StatefulWidget {
   const TaskDetailsScreen({
@@ -191,6 +192,18 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                         ),
                       ],
                     ],
+                  ),
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16.r),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(20.w),
+                  child: SubtaskChecklistWidget(
+                    taskId: _task.id,
                   ),
                 ),
               ),

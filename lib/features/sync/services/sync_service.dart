@@ -4,17 +4,22 @@ import 'package:hive/hive.dart';
 import '../../../core/services/notification_service.dart';
 import '../../goal/data/datasource/goal_local_data_source.dart';
 import '../../goal/data/datasource/goal_remote_data_source.dart';
+import '../../task/data/datasource/subtask_local_data_source.dart';
+import '../../task/data/datasource/subtask_remote_data_source.dart';
 import '../../task/data/datasource/task_local_data_source.dart';
 import '../../task/data/datasource/task_remote_data_source.dart';
 import 'package:frameflow/features/sync/enums/sync_action.dart';
 import '../../goal/data/models/goal_hive_model.dart';
+import '../../task/data/models/subtask_hive_model.dart';
 import '../../task/data/models/task_hive_model.dart';
 
 class SyncService {
   final GoalLocalDataSource _goalLocal;
   final TaskLocalDataSource _taskLocal;
+  final SubtaskLocalDataSource _subtaskLocal;
   final GoalRemoteDataSource _goalRemote;
   final TaskRemoteDataSource _taskRemote;
+  final SubtaskRemoteDataSource _subtaskRemote;
 
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
@@ -22,12 +27,16 @@ class SyncService {
   SyncService({
     required GoalLocalDataSource goalLocal,
     required TaskLocalDataSource taskLocal,
+    required SubtaskLocalDataSource subtaskLocal,
     required GoalRemoteDataSource goalRemote,
     required TaskRemoteDataSource taskRemote,
+    required SubtaskRemoteDataSource subtaskRemote,
   })  : _goalLocal = goalLocal,
         _taskLocal = taskLocal,
+        _subtaskLocal = subtaskLocal,
         _goalRemote = goalRemote,
-        _taskRemote = taskRemote;
+        _taskRemote = taskRemote,
+        _subtaskRemote = subtaskRemote;
 
   Future<void> performSynchronization() async {
     if (_isSyncing) {
@@ -47,25 +56,37 @@ class SyncService {
       final goalIdMap = await syncCreatedGoals();
 
       // Step 2: Create Tasks
-      await syncCreatedTasks(goalIdMap);
+      final taskIdMap = await syncCreatedTasks(goalIdMap);
 
-      // Step 3: Update Goals
+      // Step 3: Create Subtasks
+      await syncCreatedSubtasks(taskIdMap);
+
+      // Step 4: Update Goals
       await syncUpdatedGoals();
 
-      // Step 4: Update Tasks
+      // Step 5: Update Tasks
       await syncUpdatedTasks(goalIdMap);
 
-      // Step 5: Delete Tasks
+      // Step 6: Update Subtasks
+      await syncUpdatedSubtasks();
+
+      // Step 7: Delete Subtasks
+      await syncDeletedSubtasks();
+
+      // Step 8: Delete Tasks
       await syncDeletedTasks();
 
-      // Step 6: Delete Goals
+      // Step 9: Delete Goals
       await syncDeletedGoals();
 
-      // Step 7: Download and Merge Goals from Server
+      // Step 10: Download and Merge Goals from Server
       final serverGoalIdToLocalIdMap = await downloadAndMergeGoals();
 
-      // Step 8: Download and Merge Tasks from Server
-      await downloadAndMergeTasks(serverGoalIdToLocalIdMap);
+      // Step 11: Download and Merge Tasks from Server
+      final serverTaskIdToLocalIdMap = await downloadAndMergeTasks(serverGoalIdToLocalIdMap);
+
+      // Step 12: Download and Merge Subtasks from Server
+      await downloadAndMergeSubtasks(serverTaskIdToLocalIdMap);
 
       // Reschedule all valid local task notifications after synchronization
       if (Hive.isBoxOpen('tasks')) {
@@ -148,8 +169,16 @@ class SyncService {
     return goalIdMap;
   }
 
-  Future<void> syncCreatedTasks(Map<int, int> goalIdMap) async {
+  Future<Map<int, int>> syncCreatedTasks(Map<int, int> goalIdMap) async {
+    final Map<int, int> taskIdMap = {};
     final rawTasks = _taskLocal.getAllRawTasks();
+
+    for (final t in rawTasks) {
+      if (t.serverId != null) {
+        taskIdMap[t.id] = t.serverId!;
+      }
+    }
+
     final createdTasks = rawTasks
         .where((t) =>
             !t.isDeleted &&
@@ -193,6 +222,7 @@ class SyncService {
           if (kDebugMode) {
             print('[SYNC] Task Created -> serverId=$serverId');
           }
+          taskIdMap[task.id] = serverId;
           final updated = task.copyWith(
             serverId: serverId,
             syncStatus: 'synced',
@@ -208,6 +238,8 @@ class SyncService {
         await _taskLocal.updateTaskModel(failedTask);
       }
     }
+
+    return taskIdMap;
   }
 
   Future<void> syncUpdatedGoals() async {
@@ -517,8 +549,10 @@ class SyncService {
     return serverGoalIdToLocalIdMap;
   }
 
-  Future<void> downloadAndMergeTasks(
+  Future<Map<int, int>> downloadAndMergeTasks(
       Map<int, int> serverGoalIdToLocalIdMap) async {
+    final Map<int, int> serverTaskIdToLocalIdMap = {};
+
     if (kDebugMode) {
       print('[SYNC] Fetching Tasks from server for download & merge...');
     }
@@ -567,6 +601,7 @@ class SyncService {
         localTask ??= _taskLocal.getTaskByServerId(serverId);
 
         if (localTask != null) {
+          serverTaskIdToLocalIdMap[serverId] = localTask.id;
           // Conflict check: Local wins if pending or has un-synced action
           if (localTask.syncStatus == 'pending' ||
               localTask.syncAction != SyncAction.none) {
@@ -605,6 +640,7 @@ class SyncService {
         } else {
           // ClientUuid does not exist locally -> Insert into Hive
           final newId = _taskLocal.generateId();
+          serverTaskIdToLocalIdMap[serverId] = newId;
 
           if (kDebugMode) {
             print(
@@ -649,6 +685,273 @@ class SyncService {
     } catch (e) {
       if (kDebugMode) {
         print('[SYNC] Error during Tasks download & merge: $e');
+      }
+      rethrow;
+    }
+
+    return serverTaskIdToLocalIdMap;
+  }
+
+  Future<void> syncCreatedSubtasks(Map<int, int> taskIdMap) async {
+    final rawSubtasks = _subtaskLocal.getAllRawSubtasks();
+    final createdSubtasks = rawSubtasks
+        .where((s) =>
+            !s.isDeleted &&
+            s.serverId == null &&
+            (s.syncAction == SyncAction.create || s.syncStatus != 'synced'))
+        .toList();
+
+    if (kDebugMode) {
+      print('[SYNC] Found ${createdSubtasks.length} pending Subtask creation(s).');
+    }
+
+    for (final subtask in createdSubtasks) {
+      try {
+        int? serverTaskId = taskIdMap[subtask.taskId];
+        if (serverTaskId == null) {
+          final localTask = _taskLocal.getTaskById(subtask.taskId);
+          serverTaskId = localTask?.serverId;
+        }
+
+        if (serverTaskId == null) {
+          if (kDebugMode) {
+            print(
+              '[SYNC] Skipping Subtask "${subtask.title}" - Parent Task (id: ${subtask.taskId}) has no serverId yet.',
+            );
+          }
+          continue;
+        }
+
+        if (kDebugMode) {
+          print(
+            '[SYNC] Creating Subtask: "${subtask.title}" (local id: ${subtask.id}, parent serverId: $serverTaskId)...',
+          );
+        }
+
+        final response = await _subtaskRemote.createSubtask(
+          title: subtask.title,
+          taskId: serverTaskId,
+          isCompleted: subtask.isCompleted,
+          clientUuid: subtask.clientUuid,
+        );
+
+        final serverId = response['id'] as int?;
+        if (serverId != null) {
+          if (kDebugMode) {
+            print('[SYNC] Subtask Created -> serverId=$serverId');
+          }
+          final updated = subtask.copyWith(
+            serverId: serverId,
+            syncStatus: 'synced',
+            syncAction: SyncAction.none,
+          );
+          await _subtaskLocal.updateSubtaskModel(updated);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('[SYNC] Failed to create Subtask "${subtask.title}": $e');
+        }
+        final failedSubtask = subtask.copyWith(syncStatus: 'failed');
+        await _subtaskLocal.updateSubtaskModel(failedSubtask);
+      }
+    }
+  }
+
+  Future<void> syncUpdatedSubtasks() async {
+    final rawSubtasks = _subtaskLocal.getAllRawSubtasks();
+    final updatedSubtasks = rawSubtasks
+        .where((s) =>
+            !s.isDeleted &&
+            s.serverId != null &&
+            (s.syncAction == SyncAction.update || s.syncStatus == 'failed'))
+        .toList();
+
+    if (kDebugMode) {
+      print('[SYNC] Found ${updatedSubtasks.length} pending Subtask update(s).');
+    }
+
+    for (final subtask in updatedSubtasks) {
+      try {
+        if (kDebugMode) {
+          print(
+            '[SYNC] Updating Subtask: "${subtask.title}" (serverId: ${subtask.serverId})...',
+          );
+        }
+
+        await _subtaskRemote.updateSubtask(
+          subtask.serverId!,
+          title: subtask.title,
+          isCompleted: subtask.isCompleted,
+        );
+
+        final updated = subtask.copyWith(
+          syncStatus: 'synced',
+          syncAction: SyncAction.none,
+        );
+        await _subtaskLocal.updateSubtaskModel(updated);
+      } catch (e) {
+        if (kDebugMode) {
+          print('[SYNC] Failed to update Subtask "${subtask.title}": $e');
+        }
+        final failedSubtask = subtask.copyWith(syncStatus: 'failed');
+        await _subtaskLocal.updateSubtaskModel(failedSubtask);
+      }
+    }
+  }
+
+  Future<void> syncDeletedSubtasks() async {
+    final rawSubtasks = _subtaskLocal.getAllRawSubtasks();
+    final deletedSubtasks = rawSubtasks.where((s) => s.isDeleted).toList();
+
+    if (kDebugMode) {
+      print('[SYNC] Found ${deletedSubtasks.length} pending Subtask deletion(s).');
+    }
+
+    for (final subtask in deletedSubtasks) {
+      if (subtask.serverId == null) {
+        await _subtaskLocal.hardDeleteSubtask(subtask.id);
+        continue;
+      }
+
+      try {
+        if (kDebugMode) {
+          print(
+            '[SYNC] Deleting Subtask: "${subtask.title}" (serverId: ${subtask.serverId})...',
+          );
+        }
+
+        await _subtaskRemote.deleteSubtask(subtask.serverId!);
+        await _subtaskLocal.hardDeleteSubtask(subtask.id);
+      } catch (e) {
+        if (kDebugMode) {
+          print('[SYNC] Failed to delete Subtask "${subtask.title}": $e');
+        }
+        final failedSubtask = subtask.copyWith(
+          syncStatus: 'failed',
+          syncAction: SyncAction.delete,
+        );
+        await _subtaskLocal.updateSubtaskModel(failedSubtask);
+      }
+    }
+  }
+
+  Future<void> downloadAndMergeSubtasks(
+      Map<int, int> serverTaskIdToLocalIdMap) async {
+    if (kDebugMode) {
+      print('[SYNC] Fetching Subtasks from server for download & merge...');
+    }
+
+    try {
+      final remoteSubtasks = await _subtaskRemote.getSubtasks();
+      if (kDebugMode) {
+        print('[SYNC] Received ${remoteSubtasks.length} Subtask(s) from server.');
+      }
+
+      final Set<int> remoteServerIds = {};
+
+      for (final remoteSubtask in remoteSubtasks) {
+        final int serverId = remoteSubtask['id'] as int;
+        remoteServerIds.add(serverId);
+
+        final String title = remoteSubtask['title'] as String? ?? '';
+        final bool isCompleted = remoteSubtask['isCompleted'] as bool? ?? false;
+        final String? clientUuid = remoteSubtask['clientUuid'] as String?;
+        final int serverTaskId = remoteSubtask['taskId'] as int;
+
+        int? localTaskId = serverTaskIdToLocalIdMap[serverTaskId];
+        if (localTaskId == null) {
+          final localTask = _taskLocal.getTaskByServerId(serverTaskId);
+          localTaskId = localTask?.id;
+        }
+
+        if (localTaskId == null) {
+          if (kDebugMode) {
+            print(
+              '[SYNC] Cannot associate remote Subtask "$title" (serverId: $serverId) - Local task not found for serverTaskId $serverTaskId.',
+            );
+          }
+          continue;
+        }
+
+        SubtaskHiveModel? localSubtask;
+        if (clientUuid != null && clientUuid.isNotEmpty) {
+          localSubtask = _subtaskLocal.getSubtaskByClientUuid(clientUuid);
+        }
+        localSubtask ??= _subtaskLocal.getSubtaskByServerId(serverId);
+
+        if (localSubtask != null) {
+          // Conflict check: Local wins if pending or un-synced
+          if (localSubtask.syncStatus == 'pending' ||
+              localSubtask.syncAction != SyncAction.none) {
+            if (kDebugMode) {
+              print(
+                '[SYNC] Local Subtask "${localSubtask.title}" has pending changes. Preserving local version.',
+              );
+            }
+            if (localSubtask.serverId == null) {
+              final updatedWithServerId = localSubtask.copyWith(serverId: serverId);
+              await _subtaskLocal.updateSubtaskModel(updatedWithServerId);
+            }
+          } else {
+            if (kDebugMode) {
+              print(
+                '[SYNC] Overwriting local Subtask "${localSubtask.title}" with server data.',
+              );
+            }
+            final updatedSubtask = localSubtask.copyWith(
+              title: title,
+              isCompleted: isCompleted,
+              taskId: localTaskId,
+              serverId: serverId,
+              clientUuid: (clientUuid != null && clientUuid.isNotEmpty)
+                  ? clientUuid
+                  : localSubtask.clientUuid,
+              syncStatus: 'synced',
+              syncAction: SyncAction.none,
+              isDeleted: false,
+            );
+            await _subtaskLocal.updateSubtaskModel(updatedSubtask);
+          }
+        } else {
+          final newId = _subtaskLocal.generateId();
+          if (kDebugMode) {
+            print(
+              '[SYNC] Inserting new remote Subtask "$title" (serverId: $serverId) into local Hive as id $newId...',
+            );
+          }
+          final newSubtask = SubtaskHiveModel(
+            id: newId,
+            title: title,
+            isCompleted: isCompleted,
+            taskId: localTaskId,
+            serverId: serverId,
+            clientUuid: clientUuid,
+            syncStatus: 'synced',
+            syncAction: SyncAction.none,
+            isDeleted: false,
+          );
+          await _subtaskLocal.updateSubtaskModel(newSubtask);
+        }
+      }
+
+      // Cleanup step: Remove synced local subtasks whose serverId is NOT in server response
+      final allLocalSubtasks = _subtaskLocal.getAllRawSubtasks();
+      for (final localSubtask in allLocalSubtasks) {
+        if (localSubtask.serverId != null &&
+            !remoteServerIds.contains(localSubtask.serverId) &&
+            localSubtask.syncStatus == 'synced' &&
+            localSubtask.syncAction == SyncAction.none) {
+          if (kDebugMode) {
+            print(
+              '[SYNC] Subtask "${localSubtask.title}" (serverId: ${localSubtask.serverId}) was deleted on server. Hard deleting locally.',
+            );
+          }
+          await _subtaskLocal.hardDeleteSubtask(localSubtask.id);
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[SYNC] Error during Subtasks download & merge: $e');
       }
       rethrow;
     }

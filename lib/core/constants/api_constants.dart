@@ -21,4 +21,8 @@ class ApiConstants {
   static String goalToggle(int id) => '/goals/$id/toggle';
   static String taskById(int id) => '/tasks/$id';
   static String taskToggle(int id) => '/tasks/$id/toggle';
+
+  static const String subtasks = '/subtasks';
+  static String subtaskById(int id) => '/subtasks/$id';
+  static String subtasksByTask(int taskId) => '/subtasks/task/$taskId';
 }

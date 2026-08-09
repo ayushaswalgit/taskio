@@ -46,16 +46,25 @@ import 'features/reminder/domain/usecases/delete_reminder_use_case.dart' show De
 import 'features/reminder/domain/usecases/get_reminders_use_case.dart';
 import 'features/reminder/domain/usecases/update_reminder_use_case.dart';
 import 'features/reminder/presentation/cubit/reminder_cubit.dart';
+import 'features/task/data/datasource/subtask_local_data_source.dart';
+import 'features/task/data/datasource/subtask_remote_data_source.dart';
 import 'features/task/data/datasource/task_local_data_source.dart';
 import 'features/task/data/datasource/task_remote_data_source.dart';
+import 'features/task/data/repositories/subtask_repository_impl.dart';
 import 'features/task/data/repositories/task_local_repository_impl.dart';
+import 'features/task/domain/repositories/subtask_repository.dart';
 import 'features/task/domain/repositories/task_repository.dart';
+import 'features/task/domain/usecases/add_subtask_use_case.dart';
 import 'features/task/domain/usecases/create_task_use_case.dart';
+import 'features/task/domain/usecases/delete_subtask_use_case.dart';
 import 'features/task/domain/usecases/delete_task_use_case.dart';
+import 'features/task/domain/usecases/get_subtasks_for_task_use_case.dart';
 import 'features/task/domain/usecases/get_task_by_id_use_case.dart';
 import 'features/task/domain/usecases/get_tasks_use_case.dart';
+import 'features/task/domain/usecases/toggle_subtask_completion_use_case.dart';
 import 'features/task/domain/usecases/toggle_task_completion_use_case.dart';
 import 'features/task/domain/usecases/update_task_use_case.dart';
+import 'features/task/presentation/cubit/subtask_cubit.dart';
 import 'features/task/presentation/cubit/task_cubit.dart';
 import 'features/upload/data/datasource/upload_remote_data_source.dart';
 import 'features/user/data/datasource/user_local_data_source.dart';
@@ -150,8 +159,22 @@ class FrameFlowApp extends StatelessWidget {
             localDataSource: context.read<GoalLocalDataSource>(),
           ),
         ),
+        RepositoryProvider<SubtaskLocalDataSource>(
+          create: (_) => SubtaskLocalDataSource(),
+        ),
+        RepositoryProvider<SubtaskRemoteDataSource>(
+          create: (_) => SubtaskRemoteDataSource(dio: dioClient.dio),
+        ),
+        RepositoryProvider<SubtaskRepository>(
+          create: (context) => SubtaskRepositoryImpl(
+            localDataSource: context.read<SubtaskLocalDataSource>(),
+            remoteDataSource: context.read<SubtaskRemoteDataSource>(),
+          ),
+        ),
         RepositoryProvider<TaskLocalDataSource>(
-          create: (_) => TaskLocalDataSource(),
+          create: (context) => TaskLocalDataSource(
+            subtaskLocal: context.read<SubtaskLocalDataSource>(),
+          ),
         ),
         RepositoryProvider<TaskRemoteDataSource>(
           create: (_) => TaskRemoteDataSource(dio: dioClient.dio),
@@ -165,8 +188,10 @@ class FrameFlowApp extends StatelessWidget {
           create: (context) => SyncService(
             goalLocal: context.read<GoalLocalDataSource>(),
             taskLocal: context.read<TaskLocalDataSource>(),
+            subtaskLocal: context.read<SubtaskLocalDataSource>(),
             goalRemote: context.read<GoalRemoteDataSource>(),
             taskRemote: context.read<TaskRemoteDataSource>(),
+            subtaskRemote: context.read<SubtaskRemoteDataSource>(),
           ),
         ),
         RepositoryProvider<CheckAuthStatusUseCase>(
@@ -316,9 +341,29 @@ class FrameFlowApp extends StatelessWidget {
               ),
         ),
 
+        RepositoryProvider<GetSubtasksForTaskUseCase>(
+          create: (context) => GetSubtasksForTaskUseCase(context.read<SubtaskRepository>()),
+        ),
+        RepositoryProvider<AddSubtaskUseCase>(
+          create: (context) => AddSubtaskUseCase(context.read<SubtaskRepository>()),
+        ),
+        RepositoryProvider<ToggleSubtaskCompletionUseCase>(
+          create: (context) => ToggleSubtaskCompletionUseCase(context.read<SubtaskRepository>()),
+        ),
+        RepositoryProvider<DeleteSubtaskUseCase>(
+          create: (context) => DeleteSubtaskUseCase(context.read<SubtaskRepository>()),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
+          BlocProvider<SubtaskCubit>(
+            create: (context) => SubtaskCubit(
+              getSubtasksForTaskUseCase: context.read<GetSubtasksForTaskUseCase>(),
+              addSubtaskUseCase: context.read<AddSubtaskUseCase>(),
+              toggleSubtaskCompletionUseCase: context.read<ToggleSubtaskCompletionUseCase>(),
+              deleteSubtaskUseCase: context.read<DeleteSubtaskUseCase>(),
+            ),
+          ),
           BlocProvider<AuthCubit>(
             create: (context) => AuthCubit(
               checkAuthStatusUseCase: context.read<CheckAuthStatusUseCase>(),
